@@ -1355,14 +1355,16 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                 }
                 M4_END_R4();
                 // The scene and its HUD's cover, before the one goes over the other (fg-scene.h).
-                if (fg_project_enabled && fg_scene_pass(o, w, at + len, a->words)) {
+                // MetalFX makes no frame without this one's motion, so fg_scene_mfx has no use for the scene then.
+                if ((fg_project_enabled || (fg_scene_mfx && atomic_load_explicit(&fg_snap_valid, memory_order_acquire)))
+                    && fg_scene_pass(o, w, at + len, a->words)) {
                     id<MTLTexture> scene = OBJ(o[0]), layer = fg_scene_layer;
                     if (!cb_retain) cb_retain = [NSMutableArray new];
                     id<MTLTexture> cur_c = mfx_ensure_private_tex(&fg_curr_color, &fg_curr_w, &fg_curr_h, &fg_curr_fmt, &fg_curr_usage,
                         scene.width, scene.height, fg_scene_out.format, MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite | fg_ui_color_extra_usage, cb_retain);
-                    id<MTLTexture> cover = mfx_ensure_private_tex(&fg_scene_cover, &fg_scene_cw, &fg_scene_ch, &fg_scene_cfmt, &fg_scene_cusage,
+                    id<MTLTexture> cover = fg_scene_mfx ? nil : mfx_ensure_private_tex(&fg_scene_cover, &fg_scene_cw, &fg_scene_ch, &fg_scene_cfmt, &fg_scene_cusage,
                         scene.width, scene.height, MTLPixelFormatR8Unorm, MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite, cb_retain);
-                    if (cur_c && cover) {
+                    if (cur_c && (cover || fg_scene_mfx)) {
                         M4_PREP_DISPATCH();
                         if (ok) {
                             if (compute_dirty) [ce4 barrierAfterEncoderStages:MTLStageDispatch beforeEncoderStages:MTLStageDispatch
@@ -1370,13 +1372,15 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                             [ce4 setComputePipelineState:fg_scene_pso];
                             M4_RESET_C();
                             [at_c setTexture:scene.gpuResourceID atIndex:0];
-                            [at_c setTexture:layer.gpuResourceID atIndex:1];
                             [at_c setTexture:cur_c.gpuResourceID atIndex:2];
-                            [at_c setTexture:cover.gpuResourceID atIndex:3];
+                            if (cover) {
+                                [at_c setTexture:layer.gpuResourceID atIndex:1];
+                                [at_c setTexture:cover.gpuResourceID atIndex:3];
+                            }
                             [ce4 dispatchThreads:MTLSizeMake(scene.width, scene.height, 1) threadsPerThreadgroup:MTLSizeMake(8, 8, 1)];
                             ce4_stages_dirty |= MTLStageDispatch;
                             compute_dirty = 1;
-                            [cb_retain addObjectsFromArray:@[ scene, layer, cur_c, cover ]];
+                            [cb_retain addObjectsFromArray:cover ? @[ scene, layer, cur_c, cover ] : @[ scene, cur_c ]];
                             fg_scene_taken = YES;
                         }
                     }

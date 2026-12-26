@@ -718,7 +718,10 @@ static BOOL present_mtl4_body_impl(
         fprintf(stderr, "pace32 projection frame=%llu enabled=%d failed=%d captured=%d split=%d overlay=%d\n",
                 a->frame, (int)fg_project_enabled, (int)fg_project_failed, fg_composite_target != nil, (int)split, !!a->overlay);
     // The scene was taken before its HUD went over it: fg_curr_color has it, fg_scene_cover the HUD's alpha (fg-scene.h).
-    BOOL layered = split && fg_scene_shown;
+    // fg_scene_mfx: MetalFX puts the HUD on top instead, from the picture itself, so that must be all that is shown.
+    BOOL scene_mfx = split && fg_scene_mfx && fg_scene_shown;
+    if (scene_mfx && (!a->pq || a->overlay)) scene_mfx = split = NO;
+    BOOL layered = split && fg_scene_shown && !scene_mfx;
     fg_scene_next(src, a->pq != 0);
     fg_composite_target = nil;
     if (mfx_fg_enabled) fg_ui_note_present(src, split || a->overlay);
@@ -947,6 +950,13 @@ static BOOL present_mtl4_body_impl(
                                 mv_sx, mv_sy, fov_d, fg_snap_depth_rev != 0, reset_fg, fg_retain, settle, layered);
                             BOOL repeated = !projected && split && !mfx_split;
                             fg_split_refused((split && !mfx_split) && !reset_fg && !risky, projected);
+                            if (scene_mfx && mfx_split && !projected) {
+                                ++fg_made_layered;
+                                static dispatch_once_t scene_notice;
+                                dispatch_once(&scene_notice, ^{
+                                    fprintf(stderr, "winmac_metal: FG scene: MetalFX makes frames without the HUD, which goes on top (%lux%lu)\n", (unsigned long)out_w, (unsigned long)out_h);
+                                });
+                            }
                             fg_made_note(projected ? FG_MADE_HERE : repeated ? FG_MADE_REPEATED : FG_MADE_METALFX);
                             if (repeated) {
                                 // MetalFX cannot take the HUD apart here, or would move it with the scene: show the picture again.

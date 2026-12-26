@@ -1,6 +1,7 @@
 #!/bin/sh
 # Apple family 10 (M5 Pro only). Synthetic 1440p HDR scene, moving background,
-# translucent and opaque HUD. Run the Metal 4 presenter with no title or window.
+# translucent and opaque HUD. Then the same frames through MetalFX as Apple family 9 (M3, M4) makes them with
+# WINMAC_METALFX_FG_UI_SPLIT=1 (MFX=1), and without that (MFX=0): the family is set here, so an M5 runs it too. Run the Metal 4 presenter with no title or window.
 set -eu
 cd "$(dirname "$0")/../../.."
 tmp=$(mktemp -d)
@@ -222,9 +223,15 @@ int main(int argc, char **argv)
         struct init_args ia = {.abi = ABI, .completion = (u64)(uintptr_t)words, .errors = (u64)(uintptr_t)(words + 1), .gpu_ns = (u64)(uintptr_t)(words + 2), .flags = 1};
         init(&ia);
         assert(ia.ok);
-        if (gpu_family != 1010) { puts("not Apple family 10: only built"); return 0; }
+        const char *mfx = getenv("MFX");
+        if (mfx) {
+            if (gpu_family < 1009) { puts("before Apple family 9: only built"); return 0; }
+            gpu_family = 1009;
+            fg_project_enabled = fg_scene_enabled = NO;
+            fg_scene_mfx = fg_ui_split_enabled = atoi(mfx);
+        } else if (gpu_family != 1010) { puts("not Apple family 10: only built"); return 0; }
         mfx_fg_init();
-        assert(mfx_fg_enabled && fg_project_enabled && fg_settle_pso && mtl4_fx_is_ready);
+        assert(mfx_fg_enabled && (mfx || (fg_project_enabled && fg_settle_pso)) && mtl4_fx_is_ready);
         CAMetalLayer *layer = [CAMetalLayer layer];
         layer.device = device;
         layer.pixelFormat = MTLPixelFormatBGR10A2Unorm;
@@ -243,12 +250,14 @@ int main(int argc, char **argv)
         id<MTLRenderPipelineState> pipe = [device newRenderPipelineStateWithDescriptor:pd error:&e];
         assert(pipe);
         id<MTLTexture> src = tex(MTLPixelFormatRGB10A2Unorm, W, H);
+        if (!mfx) {
         // Repeated projection refusals must not permanently disable scene separation.
         fg_split_refusals = 8;
         for (int i = 0; i < 59; i++) fg_scene_next(src, YES);
         assert(fg_split_refusals == 8);
         fg_scene_next(src, YES);
         assert(fg_split_refusals == 0);
+        }
         fg_scene_next(src, NO);
         fg_depth_r32f = tex(MTLPixelFormatR32Float, IW, IH);
         fg_motion_snap = tex(MTLPixelFormatRG16Float, IW, IH);
@@ -256,7 +265,7 @@ int main(int argc, char **argv)
         for (int i = 0; i < IW * IH; ++i) z[i] = 0.02f;
         fill(fg_depth_r32f, z);
         static const float speed[][2] = {{3, 1}, {12, -4}, {24, 8}, {48, 16}, {110, 30}};
-        const int first = LS > 1 ? 4 : 0; // the larger layer: the fastest motion only
+        const int first = LS > 1 || (mfx && !atoi(mfx)) ? 4 : mfx ? 2 : 0; // the larger layer and the one to compare with: the fastest motion only
         for (int s = first; s < 5; ++s) {
             float vx = speed[s][0], vy = speed[s][1];
             __fp16 *m = malloc(IW * IH * 4);
@@ -266,6 +275,7 @@ int main(int argc, char **argv)
                 pthread_mutex_lock(&submit_lock); // idle queues: the pictures are written from here
                 pthread_mutex_unlock(&submit_lock);
                 if (fg_interp_out) free(read_back(fg_interp_out));
+                atomic_store(&fg_snap_valid, 1); // the upscale, which takes the motion, comes before the title's HUD
                 title_frame(f, vx, vy, src);
                 fill(fg_motion_snap, m);
                 fg_snap_w = IW; fg_snap_h = IH;
@@ -279,13 +289,21 @@ int main(int argc, char **argv)
                 show(layer, pipe, src);
                 // Neither the first frame after a gap nor the one after a slow frame is MetalFX's, and none is left out.
                 // The very first pictures are without the scene (its size is not known yet): one more frame to start its history.
-                if (f > -FIRST + (s == first ? 2 : 0)) assert(fg_was_projected && fg_project_ready);
+                if (!mfx && f > -FIRST + (s == first ? 2 : 0)) assert(fg_was_projected && fg_project_ready);
             }
             uint32_t *got = read_back(fg_interp_out), *want = summed(0.5f, 1, vx, vy);
             double e[7];
             for (int k = 0; k < 7; ++k) e[k] = error_of(got, want, k);
             if (argc > 1) printf("passes background moves %3.0f,%3.0f: mean error of 1023: background %5.1f, text %5.1f, beside the HUD %5.1f, panel %5.1f, its text %5.1f, round %5.1f, reflections %5.1f\n",
                                  vx, vy, e[0], e[1], e[2], e[3], e[4], e[5], e[6]);
+            if (mfx) {
+                // Every frame but the first ones has the scene without its HUD, or none has. MetalFX's own errors are its own;
+                // what counts is that the HUD stands still and does not go with the background.
+                assert(!fg_was_projected && (atoi(mfx) ? fg_made_layered >= FIRST * (s - first + 1) - 2 : !fg_made_layered));
+                if (atoi(mfx)) assert(e[1] < 5);
+                free(got); free(want); free(m);
+                continue;
+            }
             assert(fg_made_layered && fg_was_projected);
             // Beside and behind the HUD it is as good as on the open background.
             assert(e[0] < 5 && e[1] < 0.6 && e[2] < e[0] + 3 && e[3] < 5 && e[4] < 5 && e[5] < 3);
@@ -311,3 +329,19 @@ env WINMAC_METALFX_FG_HITCH_SKIP=1 WINMAC_METALFX_FG=1 WINMAC_METALFX_FG_PROJECT
 # A HUD layer twice the output, as with a 3840x2400 UI over a smaller picture.
 env WINMAC_METALFX_FG_HITCH_SKIP=1 WINMAC_METALFX_FG=1 WINMAC_METALFX_FG_PROJECT=1 WINMAC_METALFX_FG_SETTLE=1 WINMAC_METAL4_CMD=1 WINMAC_METAL_CACHE=0 \
     WINMAC_METALFX_FG_SCENE=1 "$tmp/t" --table 2 2> "$tmp/log" || { cat "$tmp/log" >&2; exit 1; }
+# MetalFX, the HUD layer as large as the output and twice as large; then with the HUD in its pictures, to compare. Side by side:
+# these runs do not look at the clock.
+mfx() {
+    env MFX="$1" WINMAC_METALFX_FG=1 WINMAC_METAL4_CMD=1 WINMAC_METAL_CACHE=0 "$tmp/t" --table "$2" > "$tmp/out$1$2" 2> "$tmp/log$1$2"
+}
+mfx 1 1 & a=$!
+mfx 1 2 & b=$!
+mfx 0 1 & c=$!
+bad=0
+for run in "$a 1 1" "$b 1 2" "$c 0 1"; do
+    set -- $run
+    wait "$1" || { bad=1; cat "$tmp/log$2$3" >&2; }
+    echo "MetalFX, HUD kept out: $2, HUD layer x$3"
+    cat "$tmp/out$2$3"
+done
+exit $bad

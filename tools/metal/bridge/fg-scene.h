@@ -5,6 +5,8 @@
 // pictures a made frame takes HUD pixels along with the scene's motion: second icons, pieces of text. So the scene is
 // taken just before the layer goes over it, with the layer's alpha (its coverage), and wmSettle puts the HUD on top.
 // WINMAC_METALFX_FG_SCENE=1, which the launcher sets with WINMAC_HDR=1. Recognize the passes by their order, formats and sizes in each frame.
+// Apple family 9 (M3, M4) has no projection and no settle step. With WINMAC_METALFX_FG_UI_SPLIT=1 (fg_scene_mfx, off unless
+// set) the same scene goes to MetalFX as its colour, and the picture presented as its composited UI. No cover is needed.
 #pragma once
 
 static id<MTLTexture> fg_scene_cover;     // the layer's alpha for the scene in fg_curr_color
@@ -13,18 +15,27 @@ static const void *fg_scene_target;       // this frame's scene, compared only
 static id<MTLTexture> fg_scene_layer;     // the layer cleared after it
 static BOOL fg_scene_taken, fg_scene_shown;
 static struct { NSUInteger w, h; MTLPixelFormat format; BOOL pq; } fg_scene_out; // the last picture presented
-static id<MTLComputePipelineState> fg_scene_pso;
+static id<MTLComputePipelineState> fg_scene_pso; // wmScene, or wmSceneOnly for fg_scene_mfx
 static BOOL fg_scene_failed;
 
 static NSString *const FG_SCENE_SOURCE =
     @"#include <metal_stdlib>\n"
     @"using namespace metal;\n"
+    @"static float3 encoded(float3 nits)\n"
+    @"{\n"
+    @"    float3 y = pow(clamp(nits / 10000.0f, 0.0f, 1.0f), 0.1593017578125f);\n"
+    @"    return pow((0.8359375f + 18.8515625f * y) / (1.0f + 18.6875f * y), 78.84375f);\n"
+    @"}\n"
+    @"kernel void wmSceneOnly(texture2d<float, access::read> scene [[texture(0)]], texture2d<float, access::write> color [[texture(2)]],\n"
+    @"                        uint2 p [[thread_position_in_grid]])\n"
+    @"{\n"
+    @"    color.write(float4(encoded(scene.read(p).rgb), 1.0f), p);\n"
+    @"}\n"
     @"kernel void wmScene(texture2d<float, access::read> scene [[texture(0)]], texture2d<float, access::sample> layer [[texture(1)]],\n"
     @"                    texture2d<float, access::write> color [[texture(2)]], texture2d<float, access::write> cover [[texture(3)]],\n"
     @"                    uint2 p [[thread_position_in_grid]])\n"
     @"{\n"
-    @"    float3 y = pow(clamp(scene.read(p).rgb / 10000.0f, 0.0f, 1.0f), 0.1593017578125f);\n"
-    @"    color.write(float4(pow((0.8359375f + 18.8515625f * y) / (1.0f + 18.6875f * y), 78.84375f), 1.0f), p);\n"
+    @"    color.write(float4(encoded(scene.read(p).rgb), 1.0f), p);\n"
     @"    // A layer larger than the output is scaled down as the title's own draw over the scene scales it.\n"
     @"    constexpr sampler scaled(coord::normalized, filter::linear, address::clamp_to_edge);\n"
     @"    float2 size = float2(cover.get_width(), cover.get_height());\n"
@@ -34,11 +45,12 @@ static NSString *const FG_SCENE_SOURCE =
 
 static BOOL fg_scene_on(void)
 {
-    if (!fg_scene_enabled || fg_scene_failed || !fg_scene_out.pq || !mfx_fg_enabled || !fg_project_enabled || fg_project_failed
-        || fg_settle_mode() != 1 || !fg_settle_pso || fg_split_refusals >= 8) return NO;
+    if (fg_scene_failed || !fg_scene_out.pq || !mfx_fg_enabled) return NO;
+    if (!fg_scene_mfx && (!fg_scene_enabled || !fg_project_enabled || fg_project_failed
+                          || fg_settle_mode() != 1 || !fg_settle_pso || fg_split_refusals >= 8)) return NO;
     if (!fg_scene_pso) {
         NSError *e = nil;
-        id<MTLFunction> f = [[device newLibraryWithSource:FG_SCENE_SOURCE options:nil error:&e] newFunctionWithName:@"wmScene"];
+        id<MTLFunction> f = [[device newLibraryWithSource:FG_SCENE_SOURCE options:nil error:&e] newFunctionWithName:fg_scene_mfx ? @"wmSceneOnly" : @"wmScene"];
         fg_scene_pso = f ? [device newComputePipelineStateWithFunction:f error:&e] : nil;
         if (!fg_scene_pso) {
             fprintf(stderr, "winmac_metal: FG scene: %s\n", e.localizedDescription.UTF8String ?: "not made");

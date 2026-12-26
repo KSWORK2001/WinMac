@@ -194,6 +194,8 @@ static int mfx_fg_enabled;
 // Immutable after device setup. Pipeline creation can run on worker threads.
 static BOOL fg_project_enabled;
 static BOOL fg_ui_split_enabled;
+// Apple family 9 (M3, M4), only with WINMAC_METALFX_FG_UI_SPLIT=1: the HDR10 scene without its HUD goes to MetalFX (fg-scene.h).
+static BOOL fg_scene_mfx;
 static char fg_composite_tag;
 static char fg_ui_blend_key; // on a pipeline: its first target's blend word (graphics_args)
 static void fg_ui_note_present(id<MTLTexture> src, BOOL split); // fg-ui-split.h
@@ -723,6 +725,7 @@ static NTSTATUS init(void *p)
                 const char *scene_opt = getenv("WINMAC_METALFX_FG_SCENE");
                 fg_scene_enabled = fg_project_enabled && scene_opt && !strcmp(scene_opt, "1");
                 fg_ui_split_enabled = fg_ui_split_env(fg_project_enabled, getenv("WINMAC_METALFX_FG_UI_SPLIT"));
+                fg_scene_mfx = fg_ui_split_enabled && gpu_family == 1009 && !(scene_opt && !strcmp(scene_opt, "0"));
             }
 #endif
         }

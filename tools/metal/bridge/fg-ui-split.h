@@ -144,7 +144,7 @@ static struct fg_ui_note fg_ui_notes[16];
 static unsigned fg_ui_note_next, fg_ui_said, fg_ui_looked;
 static const char *fg_ui_said_why[8];
 
-static BOOL fg_ui_noting(void) { return fg_scene_enabled && fg_ui_split_enabled && fg_ui_said < 8 && fg_ui_looked < 20000; }
+static BOOL fg_ui_noting(void) { return (fg_scene_enabled || fg_scene_mfx) && fg_ui_split_enabled && fg_ui_said < 8 && fg_ui_looked < 20000; }
 
 // In play now: what was said at the title's first screens is asked again, and the frame's other large 8 bit targets are
 // listed once each, for a HUD drawn into a layer of its own (its alpha would tell the HUD's place exactly).
