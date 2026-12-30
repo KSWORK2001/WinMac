@@ -2771,11 +2771,15 @@ static NTSTATUS present(void *p)
                                 }
                                 // The frame-rate overlay as the last real frame had it (its samples are the real frames').
                                 if (fps_overlay_enabled() && fps_hud_pipeline && fg_hud_saved) {
-                                    fit_fps_hud(&fg_hud_last, itarget.width, itarget.height, iviewport.width, iviewport.height);
-                                    [ienc setRenderPipelineState:fps_hud_pipeline];
-                                    [ienc setVertexBytes:&fg_hud_last length:sizeof(fg_hud_last) atIndex:0];
-                                    [ienc setFragmentBytes:&fg_hud_last length:sizeof(fg_hud_last) atIndex:0];
-                                    [ienc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+                                    id<MTLTexture> ht = fps_hud_texture();
+                                    if (ht) {
+                                        fit_fps_hud(&fg_hud_last, itarget.width, itarget.height, iviewport.width, iviewport.height);
+                                        [ienc setRenderPipelineState:fps_hud_pipeline];
+                                        [ienc setVertexBytes:&fg_hud_last length:sizeof(fg_hud_last) atIndex:0];
+                                        [ienc setFragmentBytes:&fg_hud_last length:sizeof(fg_hud_last) atIndex:0];
+                                        [ienc setFragmentTexture:ht atIndex:0];
+                                        [ienc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+                                    }
                                 }
                                 draw_panels(ienc, iviewport);
                                 [ienc updateFence:fence afterStages:MTLRenderStageFragment];
@@ -2921,12 +2925,16 @@ static NTSTATUS present(void *p)
         if (fps_overlay_enabled() && fps_hud_pipeline) {
             struct fps_hud_uniform hud;
             fill_fps_hud(&hud, mfx_fg_enabled && mfx_fg_ok);
-            fit_fps_hud(&hud, target.width, target.height, viewport.width, viewport.height);
-            fg_hud_last = hud; fg_hud_saved = 1;
-            [encoder setRenderPipelineState:fps_hud_pipeline];
-            [encoder setVertexBytes:&hud length:sizeof(hud) atIndex:0];
-            [encoder setFragmentBytes:&hud length:sizeof(hud) atIndex:0];
-            [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+            id<MTLTexture> ht = fps_hud_texture();
+            if (ht) {
+                fit_fps_hud(&hud, target.width, target.height, viewport.width, viewport.height);
+                fg_hud_last = hud; fg_hud_saved = 1;
+                [encoder setRenderPipelineState:fps_hud_pipeline];
+                [encoder setVertexBytes:&hud length:sizeof(hud) atIndex:0];
+                [encoder setFragmentBytes:&hud length:sizeof(hud) atIndex:0];
+                [encoder setFragmentTexture:ht atIndex:0];
+                [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+            }
         }
         draw_panels(encoder, viewport);
         [encoder updateFence:fence afterStages:MTLRenderStageFragment];
@@ -9287,7 +9295,7 @@ OBJC
     -iquote "$(dirname "$0")/../metal/bridge" \
     -Wall -Wno-unused-function -dynamiclib -install_name @rpath/winmac_metal.so -o "$so_tmp" \
     -I"$bridge" "$controller" $usb_flags -framework CoreAudio -framework GameController -framework CoreHaptics \
-    -I"$(dirname "$0")/../.." -x objective-c "$bridge_src" -framework Metal -framework MetalFX -framework QuartzCore -framework Foundation -framework AppKit
+    -I"$(dirname "$0")/../.." -x objective-c "$bridge_src" -framework Metal -framework MetalFX -framework QuartzCore -framework Foundation -framework AppKit -framework CoreText
 codesign -s "${WINE_SIGNING_IDENTITY:--}" -f "$so_tmp" 2>/dev/null || codesign -s - -f "$so_tmp" 2>/dev/null
 nm -gU "$so_tmp" | grep -q ___wine_unix_call_funcs || { echo "$so: no __wine_unix_call_funcs" >&2; exit 1; }
 mv -f "$so_tmp" "$so"
@@ -9298,7 +9306,7 @@ if [ "$clang_arch" = x86_64 ]; then
         -iquote "$(dirname "$0")/../metal/bridge" \
         -Wall -Wno-unused-function -dynamiclib -install_name @rpath/winmac_metal.dylib -o "$dylib" \
         -I"$bridge" "$controller" $usb_flags -framework CoreAudio -framework GameController -framework CoreHaptics \
-        -I"$(dirname "$0")/../.." -x objective-c "$bridge_src" -framework Metal -framework MetalFX -framework QuartzCore -framework Foundation -framework AppKit
+        -I"$(dirname "$0")/../.." -x objective-c "$bridge_src" -framework Metal -framework MetalFX -framework QuartzCore -framework Foundation -framework AppKit -framework CoreText
     codesign -s - -f "$dylib" 2>/dev/null
     nm -gU "$dylib" | grep -q ___wine_unix_call_funcs || { echo "$dylib: no __wine_unix_call_funcs" >&2; exit 1; }
 else

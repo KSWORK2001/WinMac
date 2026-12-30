@@ -1590,13 +1590,18 @@ static BOOL present_mtl4_body_impl(
             [ienc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
         }
         if (fps_overlay_enabled() && fps_hud_pipeline && fg_hud_saved) {
-            fit_fps_hud(&fg_hud_last, itarget.width, itarget.height, iviewport.width, iviewport.height);
-            uint64_t ha = mtl4_pres_push(iubuf, &iuused, &fg_hud_last, sizeof(fg_hud_last), disp_i_retain, &disp_i_unres);
-            if (ha) {
-                [ienc setRenderPipelineState:fps_hud_pipeline];
-                [at_v setAddress:ha atIndex:0];
-                [at_f setAddress:ha atIndex:0];
-                [ienc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+            id<MTLTexture> ht = fps_hud_texture();
+            if (ht) {
+                [disp_i_retain addObject:ht];
+                fit_fps_hud(&fg_hud_last, itarget.width, itarget.height, iviewport.width, iviewport.height);
+                uint64_t ha = mtl4_pres_push(iubuf, &iuused, &fg_hud_last, sizeof(fg_hud_last), disp_i_retain, &disp_i_unres);
+                if (ha) {
+                    [ienc setRenderPipelineState:fps_hud_pipeline];
+                    [at_v setAddress:ha atIndex:0];
+                    [at_f setAddress:ha atIndex:0];
+                    [at_f setTexture:ht.gpuResourceID atIndex:0];
+                    [ienc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+                }
             }
         }
         mtl4_draw_panels(ienc, at_v, at_f, iubuf, &iuused, iviewport, disp_i_retain, &disp_i_unres);
@@ -1754,15 +1759,20 @@ static BOOL present_mtl4_body_impl(
     if (fps_overlay_enabled() && fps_hud_pipeline) {
         struct fps_hud_uniform hud;
         fill_fps_hud(&hud, mfx_fg_enabled && mfx_fg_ok);
-        fit_fps_hud(&hud, target.width, target.height, viewport.width, viewport.height);
-        fg_hud_last = hud;
-        fg_hud_saved = 1;
-        uint64_t ha = mtl4_pres_push(rubuf, &ruused, &hud, sizeof(hud), real_retain, &real_unres);
-        if (ha) {
-            [renc setRenderPipelineState:fps_hud_pipeline];
-            [at_v setAddress:ha atIndex:0];
-            [at_f setAddress:ha atIndex:0];
-            [renc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+        id<MTLTexture> ht = fps_hud_texture();
+        if (ht) {
+            [real_retain addObject:ht];
+            fit_fps_hud(&hud, target.width, target.height, viewport.width, viewport.height);
+            fg_hud_last = hud;
+            fg_hud_saved = 1;
+            uint64_t ha = mtl4_pres_push(rubuf, &ruused, &hud, sizeof(hud), real_retain, &real_unres);
+            if (ha) {
+                [renc setRenderPipelineState:fps_hud_pipeline];
+                [at_v setAddress:ha atIndex:0];
+                [at_f setAddress:ha atIndex:0];
+                [at_f setTexture:ht.gpuResourceID atIndex:0];
+                [renc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
+            }
         }
     }
     mtl4_draw_panels(renc, at_v, at_f, rubuf, &ruused, viewport, real_retain, &real_unres);
