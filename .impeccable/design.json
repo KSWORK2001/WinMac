@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-30T08:46:00Z",
+  "title": "Design System: WinMac",
+  "extensions": {
+    "colorMeta": {
+      "void-ground": {
+        "role": "neutral",
+        "displayName": "Void Ground",
+        "canonical": "#050507",
+        "tonalRamp": ["#030305", "#050507", "#0A0A0D", "#111115", "#1C1C22", "#34343D", "#6F6E75", "#D6D4CE"]
+      },
+      "obsidian-plate": {
+        "role": "neutral",
+        "displayName": "Obsidian Plate",
+        "canonical": "#0A0A0D",
+        "tonalRamp": ["#050507", "#0A0A0D", "#111115", "#191920", "#282830", "#4A4A54", "#8B8990", "#E4E2DC"]
+      },
+      "obsidian-elevated": {
+        "role": "neutral",
+        "displayName": "Obsidian Elevated",
+        "canonical": "#111115",
+        "tonalRamp": ["#07070A", "#111115", "#1B1B22", "#272730", "#3B3B46", "#64636D", "#A5A3A9", "#EFECE6"]
+      },
+      "recessed-well": {
+        "role": "neutral",
+        "displayName": "Recessed Well",
+        "canonical": "#030305",
+        "tonalRamp": ["#020203", "#030305", "#08080C", "#111117", "#21212B", "#42424E", "#84838C", "#DCDAD4"]
+      },
+      "inspector-ground": {
+        "role": "neutral",
+        "displayName": "Inspector Ground",
+        "canonical": "#07070A",
+        "tonalRamp": ["#040406", "#07070A", "#0E0E14", "#181820", "#2A2A35", "#4D4D58", "#8F8D94", "#E6E4DE"]
+      },
+      "bone-ink": {
+        "role": "neutral",
+        "displayName": "Bone Ink",
+        "canonical": "#EEECE6",
+        "tonalRamp": ["#262523", "#43413D", "#64615B", "#89867F", "#B0ACA4", "#D2CFC7", "#EEECE6", "#FAF9F6"]
+      },
+      "ash-ink": {
+        "role": "neutral",
+        "displayName": "Ash Ink",
+        "canonical": "#ADA9A1",
+        "tonalRamp": ["#22211F", "#3B3936", "#595651", "#7D7A73", "#ADA9A1", "#C8C5BE", "#E2E0DA", "#F5F4F1"]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#928F87",
+        "tonalRamp": ["#1E1D1B", "#343330", "#4F4D48", "#706E67", "#928F87", "#B4B1AA", "#D5D3CD", "#F1F0EC"]
+      },
+      "ivory-action": {
+        "role": "primary",
+        "displayName": "Ivory Action",
+        "canonical": "#F3F1EB",
+        "tonalRamp": ["#292826", "#484642", "#6C6963", "#939088", "#BAB6AE", "#DAD7D0", "#F3F1EB", "#FDFCF9"]
+      },
+      "sodium-589": {
+        "role": "primary",
+        "displayName": "Sodium 589 nm",
+        "canonical": "#F2C94C",
+        "tonalRamp": ["#33290C", "#594713", "#856B1C", "#B89529", "#F2C94C", "#F6D97A", "#FAE9AF", "#FDF6DE"]
+      },
+      "teal-546": {
+        "role": "secondary",
+        "displayName": "Teal 546 nm",
+        "canonical": "#4DD0B8",
+        "tonalRamp": ["#0E2E28", "#185046", "#237868", "#34A38E", "#4DD0B8", "#7DE0CE", "#B0EFE3", "#E2FAF5"]
+      },
+      "ember-615": {
+        "role": "tertiary",
+        "displayName": "Ember 615 nm",
+        "canonical": "#E8744F",
+        "tonalRamp": ["#34170E", "#5C2919", "#8A3E26", "#BA5738", "#E8744F", "#F0997D", "#F7C1B0", "#FCE7E0"]
+      },
+      "indigo-436": {
+        "role": "tertiary",
+        "displayName": "Indigo 436 nm",
+        "canonical": "#7E8BEA",
+        "tonalRamp": ["#181B36", "#2A305E", "#40488F", "#5D69C2", "#7E8BEA", "#A3ADF0", "#C9CFF7", "#EBEDFC"]
+      },
+      "violet-405": {
+        "role": "tertiary",
+        "displayName": "Violet 405 nm",
+        "canonical": "#9371DB",
+        "tonalRamp": ["#201633", "#382659", "#543A87", "#7353B5", "#9371DB", "#B196E6", "#D2C1F2", "#EFE8FA"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Play stage active game title in SF Pro Condensed." },
+      "readout": { "displayName": "Readout", "purpose": "FramePath live resolution figures in tabular SF Pro Condensed." },
+      "heading": { "displayName": "Heading", "purpose": "52pt page headers and primary section titles." },
+      "title": { "displayName": "Title", "purpose": "Goal cards, inspector headers, and panel titles." },
+      "body": { "displayName": "Body", "purpose": "Controls, option rows, and plain-spoken help text." },
+      "label": { "displayName": "Label", "purpose": "11pt uppercase metadata, rail sections, and tags." },
+      "mono": { "displayName": "Mono", "purpose": "WINMAC_* switch keys, terminal commands, and session logs." }
+    },
+    "shadows": [
+      { "name": "none-tonal", "value": "none", "purpose": "Flat darkroom layering via 1px bone hairlines and obsidian steps; no drop shadows or neon glows." }
+    ],
+    "motion": [
+      { "name": "state-hover", "value": "140ms ease-out", "purpose": "Row, button, and goal plate hover/press feedback." },
+      { "name": "rail-register", "value": "160ms ease-out", "purpose": "Sidebar RailNode active registration tick and SpectralTabBar underline." },
+      { "name": "sidebar-collapse", "value": "180ms ease-out", "purpose": "Show/hide 50% translucent sidebar transition." }
+    ],
+    "breakpoints": [
+      { "name": "min-window", "value": "1000px" },
+      { "name": "default-window", "value": "1280px" },
+      { "name": "wide-table", "value": "640px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Action Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast inverted ivory primary action for Play, Use these settings, Save, and Done.",
+      "html": "<button class=\"ds-btn-primary\">Play</button>",
+      "css": ".ds-btn-primary { background: #F3F1EB; color: #050507; border: none; border-radius: 6px; height: 36px; padding: 0 20px; font: 600 13.5px/1 -apple-system, sans-serif; cursor: pointer; transition: opacity 140ms ease-out; } .ds-btn-primary:hover { opacity: 0.92; } .ds-btn-primary:active { opacity: 0.78; } .ds-btn-primary:focus-visible { outline: 2px solid #F2C94C; outline-offset: 2px; }"
+    },
+    {
+      "name": "Hairline Secondary Button",
+      "kind": "button",
+      "refersTo": "button-hairline",
+      "description": "Quiet obsidian plate button with 1px bone hairline for toolbar and secondary actions.",
+      "html": "<button class=\"ds-btn-hairline\">Change game…</button>",
+      "css": ".ds-btn-hairline { background: #0A0A0D; color: #EEECE6; border: 1px solid rgba(236,234,228,0.085); border-radius: 6px; height: 30px; padding: 0 12px; font: 500 12.5px/1 -apple-system, sans-serif; cursor: pointer; transition: background 140ms ease-out, border-color 140ms ease-out; } .ds-btn-hairline:hover { background: #111115; border-color: rgba(236,234,228,0.16); } .ds-btn-hairline:focus-visible { outline: 2px solid #F2C94C; outline-offset: 2px; }"
+    },
+    {
+      "name": "Spectral Pipeline Cell",
+      "kind": "custom",
+      "refersTo": "plate",
+      "description": "One calibrated telemetry cell in the Play stage 5-cell Spectral Pipeline Rail.",
+      "html": "<div class=\"ds-pipe-cell\"><div class=\"ds-pipe-rule\"></div><div class=\"ds-pipe-k\">FRAME GEN</div><div class=\"ds-pipe-v\">On · Clean-up</div></div>",
+      "css": ".ds-pipe-cell { background: #030305; border: 1px solid rgba(236,234,228,0.085); border-radius: 6px; overflow: hidden; width: 180px; } .ds-pipe-rule { height: 1.5px; background: #F2C94C; box-shadow: 0 2.5px 0 rgba(242,201,76,0.45); margin-bottom: 2.5px; } .ds-pipe-k { padding: 10px 14px 2px; font: 600 11px/1.2 -apple-system, sans-serif; letter-spacing: 0.7px; color: #928F87; } .ds-pipe-v { padding: 0 14px 11px; font: 500 13px/1.3 -apple-system, sans-serif; font-variant-numeric: tabular-nums; color: #EEECE6; }"
+    },
+    {
+      "name": "Selected Goal Plate",
+      "kind": "card",
+      "refersTo": "plate-selected",
+      "description": "Active performance preset plate marked with doubled sodium top rule and hairline border.",
+      "html": "<div class=\"ds-goal-sel\"><div class=\"ds-goal-rule\"></div><div class=\"ds-goal-body\"><div class=\"ds-goal-title\">Balanced</div><div class=\"ds-goal-copy\">1920 × 1080 with hardware rays.</div><span class=\"ds-tag-sodium\">Recommended</span></div></div>",
+      "css": ".ds-goal-sel { background: #111115; border: 1px solid rgba(242,201,76,0.75); border-radius: 8px; overflow: hidden; width: 230px; } .ds-goal-rule { height: 1.5px; background: #F2C94C; box-shadow: 0 2.5px 0 rgba(242,201,76,0.45); } .ds-goal-body { padding: 15px; font-family: -apple-system, sans-serif; } .ds-goal-title { font-size: 14px; font-weight: 600; color: #EEECE6; } .ds-goal-copy { font-size: 12.5px; color: #ADA9A1; margin: 6px 0 14px; line-height: 1.4; } .ds-tag-sodium { display: inline-block; font-size: 11px; font-weight: 600; color: #F2C94C; background: rgba(242,201,76,0.09); border: 1px solid rgba(242,201,76,0.34); border-radius: 4px; padding: 3px 7px; }"
+    },
+    {
+      "name": "Calibrated Sidebar Nav Row",
+      "kind": "nav",
+      "refersTo": "plate-selected",
+      "description": "Destination row anchored on the 50% translucent sidebar's vertical calibrated rail.",
+      "html": "<div class=\"ds-nav-row\"><span class=\"ds-rail-tick\"></span><span class=\"ds-nav-label\">Play</span></div>",
+      "css": ".ds-nav-row { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 6px; background: rgba(238,236,230,0.06); width: 208px; font: 600 13px/1 -apple-system, sans-serif; color: #EEECE6; } .ds-rail-tick { width: 11px; height: 1.5px; background: #F2C94C; box-shadow: 0 2.5px 0 rgba(242,201,76,0.55); }"
+    },
+    {
+      "name": "Spectral Tab Bar",
+      "kind": "nav",
+      "refersTo": "plate",
+      "description": "Left-aligned horizontal section tabs with sodium active underline over a full-width 1px hairline.",
+      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab ds-tab-active\">Picture</button><button class=\"ds-tab\">World</button><button class=\"ds-tab\">Effects</button></div>",
+      "css": ".ds-tabs { display: flex; gap: 4px; border-bottom: 1px solid rgba(236,234,228,0.085); background: #050507; } .ds-tab { background: none; border: none; border-bottom: 2px solid transparent; padding: 8px 12px; font: 500 12.5px/1 -apple-system, sans-serif; color: #ADA9A1; cursor: pointer; } .ds-tab-active { color: #EEECE6; font-weight: 600; border-bottom-color: #F2C94C; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Spectral Darkroom",
+    "overview": "WinMac's launcher is designed as a pitch-black macOS optical bench where Apple Silicon hardware readiness, render-to-output pixel scaling, and performance telemetry register along razor-thin spectral emission lines. Every working screen preserves standard native macOS controls, pickers, toggles, keyboard shortcuts, and split-pane ergonomics while refusing generic gamer-launcher chrome: no glowing neon-mint washes, no cyan-to-indigo cartoon mountain banners, and no grey zebra-striped lists.\n\nA 50% translucent smoked-obsidian sidebar runs the full height of the window with a continuous off-centre calibrated vertical rail; active destinations lock onto the rail via a doubled 589 nm sodium-gold horizontal registration tick. On the deep pitch-black detail canvas, color survives strictly as high-signal wavelength hairlines and tabular state markers, leaving maximum calm for fast launches and deep GPU/Wine tuning.",
+    "keyCharacteristics": [
+      "Deeper obsidian blacks (#050507 void ground, #0A0A0D resting plates, #030305 recessed schematic/log wells) paired with a 50% translucent smoked-glass sidebar (#020203 at 50% over native .underWindowBackground macOS behind-window vibrancy).",
+      "Color strictly disciplined to calibrated 405–656 nm spectral hairlines (#F2C94C sodium active/boosted, #4DD0B8 teal ready/verified, #E8744F ember warning/F10 override, #7E8BEA indigo secondary series) — never filled neon cards.",
+      "Crisp inverted ivory primary action (#F3F1EB with #050507 text) and bone-tinted 1px hairlines (rgba(236, 234, 228, 0.085)).",
+      "Condensed SF Pro architectural lettering (.fontWidth(.condensed)) reserved for the Play stage title and FramePath scaling readouts, with regular SF Pro and tabular SF Mono carrying all Operate controls and telemetry."
+    ],
+    "rules": [
+      {
+        "name": "The Hairline-Only Signal Rule",
+        "body": "Never fill whole cards or banners with tinted neon washes. Express state through a 1.5pt–4pt SpectralTopRule, a 14px SpectralDash, a 1px hairline border, or a 5px modified indicator dot.",
+        "section": "colors"
+      },
+      {
+        "name": "The Smoked 50% Sidebar Rule",
+        "body": "Keep the left navigation column at 50% translucent deep obsidian (#020203 at 0.50 alpha over AppKit NSVisualEffectView .underWindowBackground, .behindWindow, .darkAqua) separated from the #050507 main canvas by a single 1px bone hairline.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do keep all primary surfaces on the obsidian scale (#050507 void, #0A0A0D plate, #111115 elevated, #030305 well) and preserve the 50% translucent smoked sidebar.",
+      "Do enforce the 11pt minimum font size and >=4.5:1 text contrast (#EEECE6 bone, #ADA9A1 ash, #928F87 muted) across every screen and inspector.",
+      "Do keep SpectralTopRule fixed at 4pt height (alignment: .top) so multi-column cards and pipeline cells maintain identical text baselines across states.",
+      "Do keep native macOS controls (Picker, Toggle, TextField, SidePanel) and standard shortcuts (Cmd+Return, Cmd+Ctrl+S) intact across all 9 pages."
+    ],
+    "donts": [
+      "Don't introduce neon-mint card washes, glowing shadows, gradient text, or decorative illustrations on working screens.",
+      "Don't use .listStyle(.inset(alternatesRowBackgrounds: true)) on dark obsidian tables; use hairline-divided LazyVStack rows so alternating system grey bands never break the darkroom ground.",
+      "Don't stack a dashed SpectralTopRule directly over a solid rounded card border or add redundant selection dots beside an active sodium border + doubled top rule.",
+      "Don't wrap OptionRow lists inside padded Panel containers; use VStack(spacing: 0).card().clipShape(RoundedRectangle(cornerRadius: 8)) for consistent edge rhythm."
+    ]
+  }
+}

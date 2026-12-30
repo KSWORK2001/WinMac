@@ -52,6 +52,7 @@ final class BenchmarkStoreModel: ObservableObject {
 struct BenchmarksPage: View {
     @ObservedObject var s: Session
     let open: (Page) -> Void
+    var sidebarToggle: AnyView = AnyView(EmptyView())
     @StateObject private var store = BenchmarkStoreModel()
     @State private var starting: SceneInfo?
     @State private var name = ""
@@ -69,20 +70,24 @@ struct BenchmarksPage: View {
     private func run(_ id: String?) -> BenchmarkRun? { store.runs.first { $0.id == id } }
 
     var body: some View {
-        SidePanel(title: "Comparison", shown: $inspector, width: 320) {
-            GeometryReader { space in
-                page(wide: space.size.width > 620)
-            }
-        } side: { comparison }
-        .toolbar {
-            ToolbarItem {
-                Button { Task { await store.load() } } label: { Label("Look for new scenes", systemImage: "arrow.clockwise") }
-                    .disabled(store.loading).help("Look for new scenes")
-            }
-            ToolbarItem {
-                Button { inspector.toggle() } label: { Label("Comparison", systemImage: "sidebar.right") }
+        VStack(spacing: 0) {
+            PageHeader("Benchmarks") {
+                sidebarToggle
+                Button { Task { await store.load() } } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(IconToolbarButtonStyle())
+                    .disabled(store.loading)
+                    .help("Look for new scenes")
+                    .accessibilityLabel("Look for new scenes")
+                Button { inspector.toggle() } label: { Image(systemName: "sidebar.right") }
+                    .buttonStyle(IconToolbarButtonStyle(active: inspector))
                     .help(inspector ? "Hide the comparison" : "Show the comparison")
+                    .accessibilityLabel("Comparison")
             }
+            SidePanel(title: "Comparison", shown: $inspector, width: 330) {
+                GeometryReader { space in
+                    page(wide: space.size.width > 620)
+                }
+            } side: { comparison }
         }
         .task { await store.load() }
         .onChange(of: s.benchmarking) {
@@ -116,8 +121,17 @@ struct BenchmarksPage: View {
     private func page(wide: Bool) -> some View {
         PageBody {
             if let message = store.message {
-                HStack { Text(message).wraps(); Spacer(); Button("OK") { store.message = nil } }
-                    .padding(12).background(warning.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
+                VStack(spacing: 0) {
+                    SpectralTopRule(state: .caution)
+                    HStack {
+                        Text(message).font(.system(size: 12.5)).foregroundStyle(Palette.bone).wraps()
+                        Spacer()
+                        Button("OK") { store.message = nil }.buttonStyle(HairlineButtonStyle())
+                    }.padding(14)
+                }
+                .background(Palette.plateElevated, in: RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.ember.opacity(0.4), lineWidth: 1))
             }
             if s.benchmarking { running } else { scenes }
             results(wide: wide)
@@ -130,32 +144,68 @@ struct BenchmarksPage: View {
 
     @ViewBuilder private var scenes: some View {
         Text("The same drive every time, so you see what a setting really costs. Runs use a private copy of your saves.")
-            .foregroundStyle(.secondary).wraps()
+            .font(.system(size: 13))
+            .foregroundStyle(Palette.ash)
+            .wraps()
         if s.needsSetup || s.settings.exe.isEmpty {
-            HStack {
-                Label(s.needsSetup ? "Finish the setup first." : "Choose your game first.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(warning)
-                Button("Open Setup") { open(.setup) }
+            HStack(spacing: 12) {
+                SpectralDash(state: .caution)
+                Text(s.needsSetup ? "Finish the setup first." : "Choose your game first.")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.ember)
+                Button("Open Setup") { open(.setup) }.buttonStyle(HairlineButtonStyle())
             }
         }
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12, alignment: .top)], spacing: 12) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 12, alignment: .top)], spacing: 12) {
             ForEach(store.scenes) { scene in
                 let here = store.client.has(scene)
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack { Text(scene.name).font(.headline); Spacer(); if here { Tag("Ready", color: mint) } }
-                    if let detail = scene.detail, !detail.isEmpty { Text(detail).font(.callout).wraps() }
-                    Text(scene.facts).font(.callout).foregroundStyle(.secondary).wraps()
-                    Spacer(minLength: 0)
-                    if store.busy == scene.id { ProgressView().controlSize(.small) }
-                    else if here { Button("Run with my settings…") { name = suggestion; starting = scene }.buttonStyle(Primary()).disabled(!ready) }
-                    else { Button("Get this scene") { Task { await store.fetch(scene) } } }
-                }.padding(16).frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading).card()
+                VStack(spacing: 0) {
+                    if here {
+                        SpectralTopRule(state: .ready)
+                    } else {
+                        Color.clear.frame(height: 4)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(scene.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.bone)
+                            Spacer()
+                            if here { Tag("Ready", color: Palette.teal) }
+                        }
+                        if let detail = scene.detail, !detail.isEmpty {
+                            Text(detail).font(.system(size: 12.5)).foregroundStyle(Palette.bone.opacity(0.88)).wraps()
+                        }
+                        Text(scene.facts).font(.system(size: 12)).foregroundStyle(Palette.ash).wraps()
+                        Spacer(minLength: 6)
+                        if store.busy == scene.id {
+                            ProgressView().controlSize(.small)
+                        } else if here {
+                            Button("Run with my settings…") { name = suggestion; starting = scene }
+                                .buttonStyle(Primary())
+                                .disabled(!ready)
+                        } else {
+                            Button("Get this scene") { Task { await store.fetch(scene) } }
+                                .buttonStyle(HairlineButtonStyle())
+                        }
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, minHeight: 154, alignment: .topLeading)
+                }
+                .background(Palette.plate, in: RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.hairline, lineWidth: 1))
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text(store.scenes.isEmpty ? (store.loading ? "Looking for scenes…" : store.online ? "No scenes yet" : "The server does not answer") : "More scenes").font(.headline)
+                Text(store.scenes.isEmpty ? (store.loading ? "Looking for scenes…" : store.online ? "No scenes yet" : "The server does not answer") : "More scenes")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Palette.ash)
                 Text("New scenes come from the WinMac server without an update of the app. A scene is a route, a time and the weather. It never holds game files.")
-                    .font(.callout).foregroundStyle(.secondary).wraps()
-            }.padding(16).frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.muted)
+                    .wraps()
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, minHeight: 154, alignment: .topLeading)
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.hairlineStrong, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
         }
     }
 
@@ -169,15 +219,28 @@ struct BenchmarksPage: View {
 
     private var running: some View {
         let progress = BenchmarkProgress(output: s.output)
-        return Panel {
-            Text("The benchmark is running").font(.headline)
-            Text(progress.text + ".").wraps()
-            if let fraction = progress.fraction { ProgressView(value: fraction) } else { ProgressView().progressViewStyle(.linear) }
-            HStack {
-                Button("Stop") { s.stopBenchmark() }
-                Button("View the log") { open(.log) }.buttonStyle(.link)
-            }
+        return VStack(spacing: 0) {
+            SpectralTopRule(state: .live)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("The benchmark is running").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.bone)
+                Text(progress.text + ".").font(.system(size: 13)).foregroundStyle(Palette.ash).wraps()
+                if let fraction = progress.fraction {
+                    ProgressView(value: fraction).tint(Palette.sodium)
+                } else {
+                    ProgressView().progressViewStyle(.linear).tint(Palette.sodium)
+                }
+                HStack(spacing: 10) {
+                    Button("Stop") { s.stopBenchmark() }.buttonStyle(HairlineButtonStyle())
+                    Button("View the log") { open(.log) }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Palette.sodium)
+                }
+            }.padding(18)
         }
+        .background(Palette.plate, in: RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.sodium.opacity(0.4), lineWidth: 1))
     }
 
     // MARK: Results
@@ -186,27 +249,37 @@ struct BenchmarksPage: View {
         HStack(alignment: .firstTextBaseline) {
             Heading("Results")
             Spacer()
-            if !store.runs.isEmpty { Text("Choose A and B to compare two runs").font(.callout).foregroundStyle(.secondary) }
+            if !store.runs.isEmpty {
+                Text("Choose A and B to compare two runs")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.muted)
+            }
         }
         if store.runs.isEmpty {
-            Text("No runs yet. Your results stay on this Mac until you share one.").foregroundStyle(.secondary)
+            Text("No runs yet. Your results stay on this Mac until you share one.")
+                .font(.system(size: 12.5))
+                .foregroundStyle(Palette.ash)
         } else {
             VStack(spacing: 0) {
                 ForEach(store.runs.prefix(40)) { run in
-                    if run.id != store.runs.first?.id { Divider().padding(.leading, 16) }
+                    if run.id != store.runs.first?.id { HairlineDivider(subtle: true).padding(.leading, 16) }
                     row(run, wide: wide)
                 }
-            }.card()
+            }.card().clipShape(RoundedRectangle(cornerRadius: 8))
         }
     }
 
     private func row(_ run: BenchmarkRun, wide: Bool) -> some View {
         let r = run.result
+        let isA = store.a == run.id
+        let isB = store.b == run.id
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(r.name ?? "Run").fontWeight(.medium).lineLimit(1)
+                Text(r.name ?? "Run").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.bone).lineLimit(1)
                 Text([r.scene?.name ?? r.scene?.id, r.date?.formatted(.dateTime.day().month(.abbreviated).hour().minute())].compactMap { $0 }.joined(separator: ", "))
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(1)
             }
             Spacer(minLength: 8)
             if r.scored {
@@ -215,15 +288,19 @@ struct BenchmarksPage: View {
                     number(r.windows?.fps_min, "slowest 5 s")
                     number(r.windows?.gpu_ms_mean, "GPU ms")
                 }
-                Picker("Compare", selection: Binding(
-                    get: { store.a == run.id ? "a" : store.b == run.id ? "b" : "" },
-                    set: { value in
-                        if value == "a" { if store.b == run.id { store.b = store.a }; store.a = run.id }
-                        if value == "b" { if store.a == run.id { store.a = store.b }; store.b = run.id }
-                    })) { Text("A").tag("a"); Text("B").tag("b") }
-                    .pickerStyle(.segmented).labelsHidden().frame(width: 74).accessibilityLabel("Compare \(r.name ?? "run") as A or B")
+                HStack(spacing: 4) {
+                    abButton("A", active: isA, color: Palette.sodium) {
+                        if store.b == run.id { store.b = store.a }
+                        store.a = run.id
+                    }
+                    abButton("B", active: isB, color: Palette.teal) {
+                        if store.a == run.id { store.a = store.b }
+                        store.b = run.id
+                    }
+                }
+                .accessibilityLabel("Compare \(r.name ?? "run") as A or B")
             } else {
-                Tag("No score", color: warning).help((r.reasons ?? []).joined(separator: "\n"))
+                Tag("No score", color: Palette.ember).help((r.reasons ?? []).joined(separator: "\n"))
             }
             Menu {
                 Button("Use its settings") { use(run) }.disabled(s.running || r.switches == nil)
@@ -231,14 +308,36 @@ struct BenchmarksPage: View {
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([run.folder]) }
                 Divider()
                 Button("Move to the Trash", role: .destructive) { store.remove(run) }
-            } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize().accessibilityLabel("More for \(r.name ?? "this run")")
-        }.padding(.horizontal, 16).padding(.vertical, 9)
+            } label: {
+                Image(systemName: "ellipsis.circle").foregroundStyle(Palette.ash)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .accessibilityLabel("More for \(r.name ?? "this run")")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(isA || isB ? Palette.plateElevated.opacity(0.6) : .clear)
+    }
+
+    private func abButton(_ letter: String, active: Bool, color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(letter)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(active ? Palette.void : Palette.ash)
+                .frame(width: 26, height: 22)
+                .background(active ? color : Palette.well, in: RoundedRectangle(cornerRadius: 4))
+                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(active ? color : Palette.hairline, lineWidth: 1))
+        }.buttonStyle(.plain)
     }
 
     private func number(_ value: Double?, _ label: String, bold: Bool = false) -> some View {
         VStack(alignment: .trailing, spacing: 1) {
-            Text(value.map { String(format: "%.1f", $0) } ?? "–").fontWeight(bold ? .bold : .regular).monospacedDigit()
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(value.map { String(format: "%.1f", $0) } ?? "–")
+                .font(.system(size: 13, weight: bold ? .semibold : .regular))
+                .foregroundStyle(bold ? Palette.bone : Palette.ash)
+                .monospacedDigit()
+            Text(label).font(.system(size: 11)).foregroundStyle(Palette.muted)
         }.frame(width: 72, alignment: .trailing).accessibilityElement(children: .combine)
     }
 
@@ -259,7 +358,7 @@ struct BenchmarksPage: View {
 
     // MARK: Comparison
 
-    private static let colors: KeyValuePairs<String, Color> = ["A": Color(red: 0.12, green: 0.65, blue: 0.5), "B": Color(red: 0.85, green: 0.47, blue: 0.17)]
+    private static let colors: KeyValuePairs<String, Color> = ["A": Palette.sodium, "B": Palette.teal]
 
     @ViewBuilder private var comparison: some View {
         ScrollView {
@@ -267,63 +366,84 @@ struct BenchmarksPage: View {
                 let verdict = Comparison(a: a, b: b)
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(verdict.title).font(.title3.bold())
-                        Text(verdict.detail).foregroundStyle(.secondary).wraps()
+                        Text(verdict.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.bone)
+                        Text(verdict.detail).font(.system(size: 12.5)).foregroundStyle(Palette.ash).wraps()
                     }
-                    Text("A is “\(a.result.name ?? "run")”. B is “\(b.result.name ?? "run")”.").wraps()
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            Rectangle().fill(Palette.sodium).frame(width: 10, height: 2)
+                            Text("A: “\(a.result.name ?? "run")”").font(.system(size: 12)).foregroundStyle(Palette.bone)
+                        }
+                        HStack(spacing: 6) {
+                            Rectangle().fill(Palette.teal).frame(width: 10, height: 2)
+                            Text("B: “\(b.result.name ?? "run")”").font(.system(size: 12)).foregroundStyle(Palette.bone)
+                        }
+                    }
                     BenchmarkChart(a: a, b: b, colors: Self.colors)
-                    Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 7) {
-                        GridRow { Text(""); Text("A").bold(); Text("B").bold() }
+                    Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
+                        GridRow {
+                            Text("")
+                            Text("A").font(.system(size: 11.5, weight: .semibold, design: .monospaced)).foregroundStyle(Palette.sodium)
+                            Text("B").font(.system(size: 11.5, weight: .semibold, design: .monospaced)).foregroundStyle(Palette.teal)
+                        }
                         figures("Frames per second", a.result.fps, b.result.fps, "%.1f")
                         figures("Slowest 5 seconds", a.result.windows?.fps_min, b.result.windows?.fps_min, "%.1f")
                         figures("Slowest 1% of frames", a.result.windows?.p99_ms_median, b.result.windows?.p99_ms_median, "%.0f ms")
                         figures("GPU time", a.result.windows?.gpu_ms_mean, b.result.windows?.gpu_ms_mean, "%.1f ms")
                         figures("Hitches", a.result.windows?.hitches.map(Double.init), b.result.windows?.hitches.map(Double.init), "%.0f")
-                    }.font(.callout)
-                    Divider()
+                    }.font(.system(size: 12))
+                    HairlineDivider()
                     differences(a, b)
                 }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Text("Run a scene twice, once with a setting changed, and the two results are compared here.")
-                    .foregroundStyle(.secondary).wraps().padding(18)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.ash)
+                    .wraps()
+                    .padding(18)
             }
         }
     }
 
     private func figures(_ name: String, _ a: Double?, _ b: Double?, _ format: String) -> some View {
         GridRow {
-            Text(name).foregroundStyle(.secondary)
-            Text(a.map { String(format: format, $0) } ?? "–").monospacedDigit()
-            Text(b.map { String(format: format, $0) } ?? "–").monospacedDigit()
+            Text(name).foregroundStyle(Palette.ash)
+            Text(a.map { String(format: format, $0) } ?? "–").monospacedDigit().foregroundStyle(Palette.bone)
+            Text(b.map { String(format: format, $0) } ?? "–").monospacedDigit().foregroundStyle(Palette.bone)
         }
     }
 
     @ViewBuilder private func differences(_ a: BenchmarkRun, _ b: BenchmarkRun) -> some View {
         if let one = a.result.switches, let two = b.result.switches {
             let list = ConfigFacts.changes(applying: one, to: ConfigMapping.apply(two, to: Settings()), in: .app)
-            Text(list.isEmpty ? "Both used the same settings" : "What A changed").font(.headline)
+            Text(list.isEmpty ? "Both used the same settings" : "What A changed")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Palette.bone)
             ForEach(list) { change in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(change.name).foregroundStyle(.secondary)
-                    Text("\(change.to), instead of \(change.from)")
-                }.font(.callout).help(change.id)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(change.name).foregroundStyle(Palette.muted)
+                    Text("\(change.to), instead of \(change.from)").foregroundStyle(Palette.bone)
+                }.font(.system(size: 12)).help(change.id)
             }
             let menu = a.result.menuDifferences(from: b.result)
             if !menu.isEmpty {
-                Text("In the F10 menu, A had").font(.headline)
-                ForEach(menu, id: \.self) { Text($0).font(.callout).wraps() }
+                Text("In the F10 menu, A had").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.bone)
+                ForEach(menu, id: \.self) { Text($0).font(.system(size: 12)).foregroundStyle(Palette.ash).wraps() }
             }
             if a.result.app_version != b.result.app_version {
                 Text("The runs are of different WinMac versions: \(a.result.app_version ?? "unknown") and \(b.result.app_version ?? "unknown").")
-                    .font(.callout).foregroundStyle(warning).wraps()
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.ember)
+                    .wraps()
             }
         } else {
-            Text("An older result does not hold its settings.").font(.callout).foregroundStyle(.secondary)
+            Text("An older result does not hold its settings.").font(.system(size: 12)).foregroundStyle(Palette.muted)
         }
     }
 }
 
 /// The frame rate through the scene. The pointer shows both values of a moment.
+/// Quarantined inside a recessed darkroom plate.
 private struct BenchmarkChart: View {
     let a: BenchmarkRun
     let b: BenchmarkRun
@@ -335,25 +455,34 @@ private struct BenchmarkChart: View {
     var body: some View {
         let all = (a.points + b.points).map(\.fps)
         if all.count > 2 {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(at.map { t in String(format: "At %.0f s: A %.1f, B %.1f fps", t, near(a, t) ?? 0, near(b, t) ?? 0) } ?? "Frames per second through the scene")
-                    .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            VStack(alignment: .leading, spacing: 8) {
+                Text(at.map { t in String(format: "At %.0f s · A %.1f · B %.1f fps", t, near(a, t) ?? 0, near(b, t) ?? 0) } ?? "Frames per second through the scene")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Palette.ash)
+                    .monospacedDigit()
                 Chart {
                     ForEach([("A", a), ("B", b)], id: \.0) { label, run in
                         ForEach(run.points, id: \.t) { point in
                             LineMark(x: .value("Seconds", point.t), y: .value("Frames per second", point.fps), series: .value("Run", label))
-                                .foregroundStyle(by: .value("Run", label)).lineStyle(StrokeStyle(lineWidth: 2, lineJoin: .round))
+                                .foregroundStyle(by: .value("Run", label))
+                                .lineStyle(StrokeStyle(lineWidth: 1.8, lineJoin: .round))
                         }
                     }
-                    if let at { RuleMark(x: .value("Seconds", at)).foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1)) }
+                    if let at {
+                        RuleMark(x: .value("Seconds", at))
+                            .foregroundStyle(Palette.bone.opacity(0.6))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                    }
                 }
                 .chartForegroundStyleScale(colors)
                 .chartYScale(domain: ((all.min() ?? 0) - 1).rounded(.down)...((all.max() ?? 60) + 1).rounded(.up))
                 .chartXSelection(value: $at)
                 .chartXAxisLabel("Seconds")
-                .frame(height: 170)
+                .frame(height: 168)
                 .accessibilityLabel("Frame rate of runs A and B through the scene")
             }
+            .padding(12)
+            .darkWell()
         }
     }
 }

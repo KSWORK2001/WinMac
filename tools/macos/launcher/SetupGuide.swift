@@ -212,7 +212,7 @@ struct SetupGuide: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
             if part == .source {
                 setup
             } else {
@@ -238,22 +238,27 @@ struct SetupGuide: View {
         let activeGptk = s.arm64Dmg ?? s.dmg ?? prerequisites?.autoGptk
         let activeLoader = s.arm64Loader ?? prerequisites?.autoLoader
         let loaderTaskID = (installed || !supported) ? "" : "\(revision):\(activeLoader?.path ?? "")"
-        Panel {
-            HStack {
-                Text("Native ARM64 Wine").font(.title3.bold())
-                Text("Optional · macOS 27+").font(.callout).foregroundStyle(.secondary)
+        Panel(spacing: 12) {
+            HStack(spacing: 10) {
+                Text("Native ARM64 Wine").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.bone)
+                Tag("Optional · macOS 27+", color: Palette.ash)
                 Spacer()
                 if installed {
-                    Button(outdated ? "Update" : "Reinstall") { confirmARM64 = true }.disabled(s.running)
+                    Button(outdated ? "Update" : "Reinstall") { confirmARM64 = true }
+                        .buttonStyle(HairlineButtonStyle())
+                        .disabled(s.running)
                 } else if arm64Skipped && supported {
-                    Button("Install") { arm64Skipped = false }.disabled(s.running)
+                    Button("Install") { arm64Skipped = false }
+                        .buttonStyle(HairlineButtonStyle(emphasized: true))
+                        .disabled(s.running)
                 }
             }
             if !supported {
                 Text("Native ARM64 Wine requires macOS 27 or newer (for Apple’s cross-architecture-support entitlement). Rosetta 2 runs on this Mac.")
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.ash)
             } else if s.settingUp {
-                Button("View progress") { showSession() }.buttonStyle(.link)
+                Button("View progress") { showSession() }.buttonStyle(.plain).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Palette.sodium)
             } else if installed {
                 if outdated {
                     row("Out of date: its sound can start to stutter while you play. Update takes a few minutes, up to 20.", false)
@@ -263,59 +268,60 @@ struct SetupGuide: View {
                 } else {
                     row("Installed with FEX-darwin. Choose Native ARM64 (FEX) under Settings → Speed and memory → Wine runtime.", true)
                     Text("Optional: add Apple Game Porting Toolkit 4.0 beta 4+ .dmg to upgrade from FEX to Apple CrossArchitecture.framework.")
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.ash)
                         .fixedSize(horizontal: false, vertical: true)
-                    HStack {
+                    HStack(spacing: 10) {
                         Link("Download GPTK 4 from Apple ↗", destination: URL(string: "https://developer.apple.com/download/all/?q=game%20porting%20toolkit")!)
-                        Button("Choose .dmg…") { s.choose("arm64dmg") }
+                            .font(.system(size: 12.5)).foregroundStyle(Palette.sodium)
+                        Button("Choose .dmg…") { s.choose("arm64dmg") }.buttonStyle(HairlineButtonStyle())
                         if let activeGptk {
-                            Text(activeGptk.lastPathComponent).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                            Text(activeGptk.lastPathComponent).font(.system(size: 12)).foregroundStyle(Palette.ash).lineLimit(1).truncationMode(.middle)
                             Button("Upgrade to CrossArchitecture") { confirmARM64 = true }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(Primary())
                                 .disabled(s.running)
                         }
                     }
                 }
             } else if arm64Skipped {
-                Text("Skipped. Rosetta 2 runs the game until you install Native ARM64 Wine.").foregroundStyle(.secondary)
+                Text("Skipped. Rosetta 2 runs the game until you install Native ARM64 Wine.").font(.system(size: 12.5)).foregroundStyle(Palette.ash)
             } else {
                 Text("Runs WinMac’s Wine host, GPU translation and Metal bridge natively on Apple Silicon without Rosetta 2, lowering CPU overhead and frame-time spikes. First setup takes about 20 minutes and 20 GB free. Rosetta 2 stays intact and remains the default.")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.bone.opacity(0.9))
                     .fixedSize(horizontal: false, vertical: true)
                 if let info = prerequisites {
                     let space = (info.freeGB ?? 20) >= 20 || installed
                     let loader = s.arm64Loader ?? info.autoLoader
                     let loaderValid = loader != nil && loaderCheck?.url == loader && loaderCheck?.problem == nil
-                    // With no loader or profile of the user's own, setup fetches a signed loader (fetch-arm64-loader.sh).
                     let hasSigning = loader != nil ? loaderValid : true
                     row("Xcode Command Line Tools", info.tools)
                     if !info.tools { command("xcode-select --install") }
                     row("Homebrew", info.brew)
-                    if !info.brew { Link("Install Homebrew, then check again ↗", destination: URL(string: "https://brew.sh/")!) }
+                    if !info.brew { Link("Install Homebrew, then check again ↗", destination: URL(string: "https://brew.sh/")!).font(.system(size: 12.5)).foregroundStyle(Palette.sodium) }
                     if let gb = info.freeGB { row("\(gb) GB available on this disk (20 GB needed)", space) }
-                    Divider()
+                    HairlineDivider(subtle: true)
                     row("Apple Metal Shader Converter (arm64)", info.mscArm64)
                     if !info.mscArm64 {
                         Text("D3DMetal’s converter is x86_64-only. Install Apple’s standalone Metal Shader Converter (.pkg asks for your macOS password to install /usr/local/lib/libmetalirconverter.dylib), then click Check again.")
-                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        HStack {
-                            Link("Download from Apple ↗", destination: URL(string: "https://developer.apple.com/metal/shader-converter/")!)
+                            .font(.system(size: 12)).foregroundStyle(Palette.ash).fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 10) {
+                            Link("Download from Apple ↗", destination: URL(string: "https://developer.apple.com/metal/shader-converter/")!).font(.system(size: 12.5)).foregroundStyle(Palette.sodium)
                             if let pkg = info.mscInstaller {
-                                Button("Open \(pkg.lastPathComponent)") { NSWorkspace.shared.open(pkg) }
+                                Button("Open \(pkg.lastPathComponent)") { NSWorkspace.shared.open(pkg) }.buttonStyle(HairlineButtonStyle())
                             }
                         }
                     }
-                    Divider()
+                    HairlineDivider(subtle: true)
                     if let loader {
                         if loaderCheck?.url != loader {
                             HStack(spacing: 6) {
                                 ProgressView().controlSize(.small)
-                                Text("Checking wine.app loader: \(loader.lastPathComponent)…")
-                                    .foregroundStyle(.secondary)
+                                Text("Checking wine.app loader: \(loader.lastPathComponent)…").font(.system(size: 12)).foregroundStyle(Palette.ash)
                             }
                         } else if let problem = loaderCheck?.problem {
                             row("Incompatible wine.app loader: \(loader.lastPathComponent)", false)
-                            Text(problem)
-                                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            Text(problem).font(.system(size: 12)).foregroundStyle(Palette.ash).fixedSize(horizontal: false, vertical: true)
                         } else {
                             row("Pre-signed wine.app loader: \(loader.lastPathComponent)", true)
                         }
@@ -324,38 +330,38 @@ struct SetupGuide: View {
                     } else {
                         row("Signed ARM64 Wine loader: downloaded during setup (about 4 MB)", true)
                         Text("Nothing to sign. To use a loader of your own instead, choose a notarized wine.app or a .provisionprofile from a paid Apple Developer team.")
-                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .font(.system(size: 12)).foregroundStyle(Palette.ash).fixedSize(horizontal: false, vertical: true)
                     }
-                    HStack {
-                        Button("Choose wine.app / .zip…") { s.choose("loader") }
-                        if s.arm64Loader != nil { Button("Clear") { s.arm64Loader = nil } }
-                        Button("Choose .provisionprofile…") { s.choose("provisionprofile") }
-                        if s.arm64Profile != nil { Button("Clear") { s.arm64Profile = nil } }
+                    HStack(spacing: 8) {
+                        Button("Choose wine.app / .zip…") { s.choose("loader") }.buttonStyle(HairlineButtonStyle())
+                        if s.arm64Loader != nil { Button("Clear") { s.arm64Loader = nil }.buttonStyle(HairlineButtonStyle()) }
+                        Button("Choose .provisionprofile…") { s.choose("provisionprofile") }.buttonStyle(HairlineButtonStyle())
+                        if s.arm64Profile != nil { Button("Clear") { s.arm64Profile = nil }.buttonStyle(HairlineButtonStyle()) }
                     }
-                    Divider()
+                    HairlineDivider(subtle: true)
                     if let activeGptk {
                         row("Apple CrossArchitecture disk image: \(activeGptk.lastPathComponent)", true)
-                        HStack {
-                            Button("Choose different .dmg…") { s.choose("arm64dmg") }
-                            if s.arm64Dmg != nil { Button("Clear") { s.arm64Dmg = nil } }
+                        HStack(spacing: 8) {
+                            Button("Choose different .dmg…") { s.choose("arm64dmg") }.buttonStyle(HairlineButtonStyle())
+                            if s.arm64Dmg != nil { Button("Clear") { s.arm64Dmg = nil }.buttonStyle(HairlineButtonStyle()) }
                         }
                     } else {
                         Text("Optional: Apple Game Porting Toolkit 4.0 beta 4+ .dmg enables Apple CrossArchitecture.framework (faster than FEX). Without it, setup installs FEX-darwin and you can upgrade anytime.")
-                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        HStack {
-                            Link("Download GPTK 4 from Apple ↗", destination: URL(string: "https://developer.apple.com/download/all/?q=game%20porting%20toolkit")!)
-                            Button("Choose .dmg…") { s.choose("arm64dmg") }
+                            .font(.system(size: 12)).foregroundStyle(Palette.ash).fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 10) {
+                            Link("Download GPTK 4 from Apple ↗", destination: URL(string: "https://developer.apple.com/download/all/?q=game%20porting%20toolkit")!).font(.system(size: 12.5)).foregroundStyle(Palette.sodium)
+                            Button("Choose .dmg…") { s.choose("arm64dmg") }.buttonStyle(HairlineButtonStyle())
                         }
                     }
-                    HStack {
+                    HStack(spacing: 10) {
                         Button("Install Native ARM64 Wine") { confirmARM64 = true }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(Primary())
                             .disabled(s.running || !info.tools || !info.brew || !space || !info.mscArm64 || !hasSigning)
-                        Button("Check again") { revision += 1 }
-                        Button("Skip for now") { arm64Skipped = true }
-                    }
+                        Button("Check again") { revision += 1 }.buttonStyle(HairlineButtonStyle())
+                        Button("Skip for now") { arm64Skipped = true }.buttonStyle(HairlineButtonStyle())
+                    }.padding(.top, 2)
                 } else {
-                    ProgressView("Checking ARM64 prerequisites…")
+                    ProgressView("Checking ARM64 prerequisites…").controlSize(.small)
                 }
             }
         }
@@ -380,47 +386,52 @@ struct SetupGuide: View {
     @ViewBuilder var fsr: some View {
         let installed = s.fsrInstalled
         let recent = ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 26, minorVersion: 0, patchVersion: 0))
-        Panel {
-            HStack {
-                Text("FSR 4 upscaler").font(.title3.bold())
-                Text("Optional").font(.callout).foregroundStyle(.secondary)
+        Panel(spacing: 12) {
+            HStack(spacing: 10) {
+                Text("FSR 4 upscaler").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.bone)
+                Tag("Optional", color: Palette.ash)
                 Spacer()
-                if installed { Button("Reinstall") { confirmFSR = true }.disabled(s.running) }
-                else if fsrSkipped { Button("Install") { confirmFSR = true }.disabled(s.running || !recent || prerequisites?.metal != true) }
+                if installed {
+                    Button("Reinstall") { confirmFSR = true }.buttonStyle(HairlineButtonStyle()).disabled(s.running)
+                } else if fsrSkipped {
+                    Button("Install") { confirmFSR = true }.buttonStyle(HairlineButtonStyle(emphasized: true)).disabled(s.running || !recent || prerequisites?.metal != true)
+                }
             }
             if installed {
                 row("Installed. Settings → Upscaler uses FSR 4 Lite unless you choose another."
                     + (Settings.fsrNative ? "" : " It costs more GPU time on M1 to M4 than on M5; MetalFX temporal is on the same menu."), true)
                 if !s.fsrReducedGrid {
                     Text("This is the port’s v3.2 release and it keeps working as it is. Reinstall downloads v4.7 (31 MB), which adds the two reduced-grid choices on Settings → Upscaler.")
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.system(size: 12)).foregroundStyle(Palette.ash).fixedSize(horizontal: false, vertical: true)
                 }
             } else if !recent {
-                Text("FSR 4 needs macOS 26 or newer. MetalFX temporal upscales on this Mac.").foregroundStyle(.secondary)
+                Text("FSR 4 needs macOS 26 or newer. MetalFX temporal upscales on this Mac.").font(.system(size: 12.5)).foregroundStyle(Palette.ash)
             } else if s.settingUp {
-                Button("View progress") { showSession() }.buttonStyle(.link)
+                Button("View progress") { showSession() }.buttonStyle(.plain).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Palette.sodium)
             } else {
                 if fsrSkipped {
-                    Text("Skipped. MetalFX temporal upscales until you install it.").foregroundStyle(.secondary)
+                    Text("Skipped. MetalFX temporal upscales until you install it.").font(.system(size: 12.5)).foregroundStyle(Palette.ash)
                 } else {
                     Text("AMD’s FSR 4 keeps thin details such as overhead wires steady while the camera moves. Installing takes about a minute and downloads 31 MB from a community Metal port’s release; about 120 MB is kept in your Library folder. Without it, MetalFX temporal upscales as before."
                          + (Settings.fsrNative ? "" : " On M1 to M4 it costs more GPU time than on M5; once installed it is the default, and MetalFX temporal stays a choice on Settings → Upscaler."))
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Palette.bone.opacity(0.9))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let info = prerequisites, !info.metal {
                     row("Xcode Metal toolchain. FSR 4 is compiled on this Mac, so it needs Apple’s developer tools", false)
                     command("xcodebuild -downloadComponent MetalToolchain")
-                    Button("Check again") { revision += 1 }
+                    Button("Check again") { revision += 1 }.buttonStyle(HairlineButtonStyle())
                 }
                 if !fsrSkipped {
-                    HStack {
+                    HStack(spacing: 10) {
                         Button("Install FSR 4") { confirmFSR = true }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(Primary())
                             .disabled(s.running || prerequisites?.metal != true)
-                        Button("Skip for now") { fsrSkipped = true }
+                        Button("Skip for now") { fsrSkipped = true }.buttonStyle(HairlineButtonStyle())
                         if prerequisites == nil {
                             ProgressView().controlSize(.small)
-                            Text("Checking this Mac…").foregroundStyle(.secondary)
+                            Text("Checking this Mac…").font(.system(size: 12)).foregroundStyle(Palette.muted)
                         }
                     }
                 }
@@ -440,56 +451,62 @@ struct SetupGuide: View {
         let source = fm.isReadableFile(atPath: root.appendingPathComponent("setup.sh").path)
             && fm.fileExists(atPath: root.appendingPathComponent("Cargo.toml").path)
         let needsToolkit = !fm.fileExists(atPath: root.appendingPathComponent("target/wine-cx/lib/external/D3DMetal.framework").path)
-        Panel {
+        Panel(spacing: 12) {
             HStack {
-                Text(missing ? "Build from source" : "Installed components").font(.title3.bold())
+                Text(missing ? "Build from source" : "Installed components").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.bone)
                 Spacer()
-                Button("Check again") { revision += 1 }
+                Button("Check again") { revision += 1 }.buttonStyle(HairlineButtonStyle())
             }
             if root.path.contains("/AppTranslocation/") {
                 Text("macOS is running a temporary copy of WinMac because the downloaded folder is still quarantined, so WinMac can’t see setup.sh. Quit WinMac, run this in Terminal (adjust the path if you extracted the folder elsewhere), then open WinMac.app again:")
+                    .font(.system(size: 12.5)).foregroundStyle(Palette.ash)
                 command("xattr -dr com.apple.quarantine \(originalFolder ?? "~/Downloads/WinMac")")
             } else if !source {
                 Text("WinMac can’t find its source files. Extract the entire WinMac folder to a writable location. Keep WinMac.app beside setup.sh. If you only have the app, download the complete project.")
+                    .font(.system(size: 12.5)).foregroundStyle(Palette.ash)
                 Link("Get WinMac on GitHub ↗", destination: URL(string: "https://github.com/sahib453/WinMac")!)
+                    .font(.system(size: 12.5)).foregroundStyle(Palette.sodium)
             } else {
                 ForEach(files, id: \.0) { name, ok in
                     row(name, ok)
                 }
-                HStack {
-                    Button("Show WinMac folder") { NSWorkspace.shared.open(root) }
-                    Button("Read setup guide") { NSWorkspace.shared.open(root.appendingPathComponent("README.md")) }
-                    if !missing { Button(expand ? "Hide setup" : "Review setup") { expand.toggle() } }
+                HStack(spacing: 8) {
+                    Button("Show WinMac folder") { NSWorkspace.shared.open(root) }.buttonStyle(HairlineButtonStyle())
+                    Button("Read setup guide") { NSWorkspace.shared.open(root.appendingPathComponent("README.md")) }.buttonStyle(HairlineButtonStyle())
+                    if !missing { Button(expand ? "Hide setup" : "Review setup") { expand.toggle() }.buttonStyle(HairlineButtonStyle()) }
                 }
                 if s.settingUp {
-                    Button("View setup progress") { showSession() }.buttonStyle(.link)
+                    Button("View setup progress") { showSession() }.buttonStyle(.plain).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Palette.sodium)
                 } else if missing || expand {
-                    Divider()
+                    HairlineDivider(subtle: true)
                     Text("First setup takes about an hour and needs internet, 15 GB of free space and a Mac with at least 16 GB of memory.")
+                        .font(.system(size: 12.5)).foregroundStyle(Palette.ash)
                     if let info = prerequisites {
                         row("Rosetta 2", info.rosetta)
                         if !info.rosetta { command("softwareupdate --install-rosetta") }
                         row("Xcode Command Line Tools", info.tools)
                         if !info.tools { command("xcode-select --install") }
                         row("Homebrew", info.brew)
-                        if !info.brew { Link("Install Homebrew, then check again ↗", destination: URL(string: "https://brew.sh/")!) }
+                        if !info.brew { Link("Install Homebrew, then check again ↗", destination: URL(string: "https://brew.sh/")!).font(.system(size: 12.5)).foregroundStyle(Palette.sodium) }
                         let space = (info.freeGB ?? 15) >= 15 || fm.isExecutableFile(atPath: root.appendingPathComponent("target/wine-cx/bin/wine").path)
                         if let gb = info.freeGB { row("\(gb) GB available on this disk", space) }
                         if needsToolkit {
-                            Divider()
-                            Text("Apple Game Porting Toolkit").font(.headline)
+                            HairlineDivider(subtle: true)
+                            Text("Apple Game Porting Toolkit").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Palette.bone)
                             Text("Sign in on Apple’s website and download the latest Game Porting Toolkit .dmg. Leave it unopened and select it here. WinMac needs its shader tools for native Metal.")
+                                .font(.system(size: 12.5)).foregroundStyle(Palette.ash)
                             Link("Download from Apple ↗", destination: URL(string: "https://developer.apple.com/games/game-porting-toolkit/")!)
-                            HStack {
-                                Button("Choose .dmg…") { s.choose("dmg") }
-                                Text(s.dmg?.lastPathComponent ?? "No disk image selected").lineLimit(1).truncationMode(.middle)
+                                .font(.system(size: 12.5)).foregroundStyle(Palette.sodium)
+                            HStack(spacing: 10) {
+                                Button("Choose .dmg…") { s.choose("dmg") }.buttonStyle(HairlineButtonStyle())
+                                Text(s.dmg?.lastPathComponent ?? "No disk image selected").font(.system(size: 12)).foregroundStyle(Palette.ash).lineLimit(1).truncationMode(.middle)
                             }
                         }
                         Button("Run setup") { confirm = true }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(Primary())
                             .disabled(s.running || !info.tools || !info.rosetta || !info.brew || !space || (needsToolkit && s.dmg == nil))
                     } else {
-                        ProgressView("Checking this Mac…")
+                        ProgressView("Checking this Mac…").controlSize(.small)
                     }
                 }
             }
@@ -503,18 +520,19 @@ struct SetupGuide: View {
     }
 
     func row(_ label: String, _ ready: Bool) -> some View {
-        Label(label, systemImage: ready ? "checkmark.circle.fill" : "exclamationmark.triangle")
-            .foregroundStyle(ready ? mint : warning)
+        HStack(alignment: .center, spacing: 10) {
+            SpectralDash(state: ready ? .ready : .caution)
+            Text(label)
+                .font(.system(size: 12.5))
+                .foregroundStyle(ready ? Palette.bone.opacity(0.92) : Palette.ember)
+                .wraps()
+        }
     }
 
     func command(_ text: String) -> some View {
-        HStack {
-            Text("Run in Terminal").foregroundStyle(.secondary)
-            Text(text).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-            Button("Copy") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(text, forType: .string)
-            }
+        HStack(spacing: 8) {
+            Text("Run in Terminal").font(.system(size: 12)).foregroundStyle(Palette.muted)
+            CopyLine(text)
         }
     }
 }

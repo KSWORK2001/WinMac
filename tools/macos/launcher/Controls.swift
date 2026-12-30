@@ -20,29 +20,38 @@ struct Controls: View {
     }
 
     var body: some View {
-        Panel {
+        Panel(spacing: 10) {
             if settings.xboxLayout {
-                Text("Xbox controls").font(.headline)
+                Text("Xbox controls").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.bone)
                 Text("Shift or Enter → A    •    R or Backspace → B    •    Space → X    •    F → Y")
+                    .font(.system(size: 12.5, design: .monospaced))
+                    .foregroundStyle(Palette.sodium)
                 Text("WASD moves, arrows use the D-pad and the mouse controls the right stick. F8 or Option + Esc releases the mouse. F10 shows all keys.")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.bone.opacity(0.9))
                 Text("Your custom mappings are saved and will apply again when you switch back to PC.")
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.ash)
             } else {
                 HStack {
-                    Text("Button mappings").font(.headline)
+                    Text("Button mappings").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.bone)
                     Spacer()
                     Button("View and edit…") { editing = true }
+                        .buttonStyle(HairlineButtonStyle(emphasized: true))
                         .sheet(isPresented: $editing, onDismiss: reload) { BindingEditor(settings: settings) }
                 }
                 if !custom.isEmpty {
-                    HStack(alignment: .firstTextBaseline) {
-                        Image(systemName: "keyboard.badge.exclamationmark").foregroundStyle(warning)
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        SpectralDash(state: .caution)
                         Text(custom.count == 1
                              ? "1 key is set by you and differs from the current defaults. New defaults never replace your keys."
                              : "\(custom.count) keys are set by you and differ from the current defaults. New defaults never replace your keys.")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Palette.ember)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Button("Reset keys…") { confirmReset = true }
+                            .buttonStyle(HairlineButtonStyle())
                             .confirmationDialog("Reset all keyboard and mouse keys to the defaults?", isPresented: $confirmReset) {
                                 Button("Reset keys", role: .destructive) { resetKeys() }
                             } message: {
@@ -50,15 +59,20 @@ struct Controls: View {
                             }
                     }
                 }
-                if !resetError.isEmpty { Text(resetError).foregroundStyle(warning) }
+                if !resetError.isEmpty { Text(resetError).font(.system(size: 12.5)).foregroundStyle(Palette.ember) }
                 if settings.values["WINMAC_KEYMAP"] != "legacy" {
                     Text("WASD drives. Use the arrows to navigate the phone and Backspace to go back.")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Palette.bone.opacity(0.9))
                 }
                 if settings.playstationLayout {
                     Text("PlayStation layout: the same keys as PC, with Cross, Circle, Square, Triangle, L1/R1 and L2/R2 in the game's button prompts.")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Palette.bone.opacity(0.9))
                 }
                 Text("Click the game window to capture the mouse. F6 or Option + Esc releases it. Open settings with F10 or View + Menu.")
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.ash)
             }
         }.onAppear(perform: reload)
     }
@@ -100,7 +114,7 @@ private struct BindingEditor: View {
     func row(_ key: String, _ map: Bindings) -> some View {
         let selection = Binding<String>(get: { model?.values[key] ?? "" }, set: { model?.values[key] = $0 })
         HStack {
-            Text(label(key))
+            Text(label(key)).font(.system(size: 13)).foregroundStyle(Palette.bone)
             Spacer()
             if controller {
                 Picker(label(key), selection: selection) {
@@ -108,63 +122,79 @@ private struct BindingEditor: View {
                     Text("Unbound").tag("NONE")
                 }.labelsHidden().frame(width: 175)
             } else {
-                if !map.valid(key) { Image(systemName: "exclamationmark.triangle").foregroundStyle(warning) }
+                if !map.valid(key) { Image(systemName: "exclamationmark.triangle").foregroundStyle(Palette.ember) }
                 TextField("Keys", text: selection).textFieldStyle(.roundedBorder).frame(width: 175)
                     .accessibilityLabel(label(key))
             }
-            Button { model?.values[key] = map.defaults[key] } label: { Image(systemName: "arrow.counterclockwise") }
-                .help("Restore " + (map.defaults[key] ?? "")).disabled(Bindings.same(map.values[key], map.defaults[key]))
+            Button { model?.values[key] = map.defaults[key] } label: {
+                Image(systemName: "arrow.counterclockwise").font(.system(size: 11.5))
+            }
+            .buttonStyle(IconToolbarButtonStyle())
+            .help("Restore " + (map.defaults[key] ?? ""))
+            .disabled(Bindings.same(map.values[key], map.defaults[key]))
         }
+        .padding(.vertical, 4)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Button mappings").font(.title2.bold())
+            Text("Button mappings").font(.system(size: 18, weight: .semibold)).foregroundStyle(Palette.bone)
             if let map = model {
-                Picker("Device", selection: $controller) {
-                    Text("Keyboard & mouse").tag(false)
-                    Text("Controller").tag(true)
-                }.pickerStyle(.segmented).labelsHidden().onChange(of: controller) { search = "" }
+                SpectralTabBar(items: [(false, "Keyboard & mouse"), (true, "Controller")], selection: $controller)
+                    .onChange(of: controller) { search = "" }
                 Text(controller
                      ? "Choose what each physical button sends to the game. All connected pads share this layout. Prompts show the game button."
                      : "Use the PC layout. Separate keys with commas or type NONE to unbind. MOUSE1, MOUSE2 and MOUSE3 mean left, right and middle click.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.ash)
+                    .fixedSize(horizontal: false, vertical: true)
                 TextField("Filter actions or buttons", text: $search).textFieldStyle(.roundedBorder)
                 ScrollView {
-                    LazyVStack(spacing: 10) {
+                    LazyVStack(spacing: 4) {
                         ForEach(map.actions.filter { $0.hasPrefix("pad_") == controller }, id: \.self) { key in
                             if search.isEmpty || label(key).localizedCaseInsensitiveContains(search)
                                 || (map.values[key] ?? "").localizedCaseInsensitiveContains(search) {
                                 row(key, map)
+                                HairlineDivider(subtle: true)
                             }
                         }
-                    }.padding(4)
+                    }.padding(10)
                 }
-                Divider()
+                .darkWell()
+                HairlineDivider()
                 if let bad = map.changed.first(where: { !map.valid($0) }) {
-                    Text("Check the binding for " + label(bad)).foregroundStyle(warning)
+                    Text("Check the binding for " + label(bad)).font(.system(size: 12.5)).foregroundStyle(Palette.ember)
                 }
             }
-            if !error.isEmpty { Text(error).foregroundStyle(warning) }
+            if !error.isEmpty { Text(error).font(.system(size: 12.5)).foregroundStyle(Palette.ember) }
             HStack {
-                Text("Changes apply on the next launch.").foregroundStyle(.secondary)
+                Text("Changes apply on the next launch.").font(.system(size: 12)).foregroundStyle(Palette.muted)
                 Spacer()
                 if let map = model {
                     Button("Reset all") {
                         for key in map.actions where key.hasPrefix("pad_") == controller { model?.values[key] = map.defaults[key] }
-                    }.help(controller ? "Put every controller button back to its default" : "Put every key back to its default")
-                        .disabled(map.actions.allSatisfy { $0.hasPrefix("pad_") != controller || Bindings.same(map.values[$0], map.defaults[$0]) })
+                    }
+                    .buttonStyle(HairlineButtonStyle())
+                    .help(controller ? "Put every controller button back to its default" : "Put every key back to its default")
+                    .disabled(map.actions.allSatisfy { $0.hasPrefix("pad_") != controller || Bindings.same(map.values[$0], map.defaults[$0]) })
                 }
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { dismiss() }.buttonStyle(HairlineButtonStyle()).keyboardShortcut(.cancelAction)
                 if let map = model {
                     Button("Save") {
                         do { try map.save(); dismiss() }
                         catch CocoaError.fileWriteFileExists { error = "The file changed. Reopen the editor to reload it." }
                         catch { self.error = error.localizedDescription }
-                    }.keyboardShortcut(.defaultAction).disabled(map.changed.isEmpty || !map.changed.allSatisfy(map.valid))
+                    }
+                    .buttonStyle(Primary())
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(map.changed.isEmpty || !map.changed.allSatisfy(map.valid))
                 }
             }
-        }.padding(24).frame(width: 560, height: 550).onAppear {
+        }
+        .padding(24)
+        .frame(width: 560, height: 560)
+        .darkSheet()
+        .onAppear {
             do { model = try Bindings(root: root, environment: settings.process(root: root).environment ?? [:]) }
             catch { self.error = error.localizedDescription }
         }

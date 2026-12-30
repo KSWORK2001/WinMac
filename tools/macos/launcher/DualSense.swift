@@ -39,13 +39,16 @@ struct DualSenseControls: View {
 
     var body: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("DualSense").fontWeight(.medium)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("DualSense").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.bone)
                 Text("Input, vibration, adaptive triggers and controller audio.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.ash)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             Button("Configure…") { showing = true }
+                .buttonStyle(HairlineButtonStyle())
                 .accessibilityLabel("Configure DualSense")
                 .sheet(isPresented: $showing) { DualSenseSettings(settings: $settings, seed: seed) }
         }
@@ -63,22 +66,27 @@ private struct DualSenseSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("DualSense").font(.title2.bold())
+                Text("DualSense").font(.system(size: 18, weight: .semibold)).foregroundStyle(Palette.bone)
                 Spacer()
-                Button("Reset DualSense") { reset = true }.buttonStyle(.link)
+                Button("Reset DualSense") { reset = true }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Palette.sodium)
             }
             ScrollView {
                 PadPanel(settings: $settings, status: status, expanded: $expanded)
                     .padding(.trailing, 12).padding(.vertical, 2)
             }
-            Divider()
+            HairlineDivider()
             HStack {
-                Text("Changes apply on the next launch.").foregroundStyle(.secondary)
+                Text("Changes apply on the next launch.").font(.system(size: 12)).foregroundStyle(Palette.muted)
                 Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+                Button("Done") { dismiss() }.buttonStyle(Primary()).keyboardShortcut(.defaultAction)
             }
         }
-        .padding(20).frame(width: 720, height: 600)
+        .padding(22)
+        .frame(width: 720, height: 610)
+        .darkSheet()
         .onAppear { refresh() }
         .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidConnect)) { _ in refresh() }
         .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidDisconnect)) { _ in refresh() }
@@ -102,50 +110,65 @@ struct PadPanel: View {
     @Binding var expanded: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
-                Label(status.title, systemImage: status.count == 0 ? "gamecontroller" : "gamecontroller.fill")
-                    .font(.headline).foregroundStyle(status.count == 0 ? Color.secondary : mint)
-                Text(status.detail).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            Panel(spacing: 6) {
+                HStack(spacing: 10) {
+                    SpectralDash(state: status.count == 0 ? .inactive : .ready)
+                    Text(status.title)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(status.count == 0 ? Palette.ash : Palette.bone)
+                }
+                Text(status.detail).font(.system(size: 12)).foregroundStyle(Palette.ash).wraps()
                 if settings.padValue("WINMAC_HOST_PADS") == "0" {
                     Label("Return to Controls and turn on Game controllers.", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(warning)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.ember)
                 } else if settings.padValue("WINMAC_DUALSENSE") == "1" && settings.padValue("WINMAC_DUALSENSE_FEEDBACK") == "0" {
                     Label("Turn on Native feedback under Advanced → Input and prompts.", systemImage: "info.circle")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.sodium)
                 }
                 if let problem = settings.padProblem {
-                    Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(warning)
+                    Label(problem, systemImage: "exclamationmark.triangle")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.ember)
                 }
-            }.font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
             group("Basic", settings.padBasics)
             DisclosureGroup(isExpanded: $expanded) {
                 advanced.padding(.top, 12)
             } label: {
                 HStack {
-                    Text("Advanced").font(.headline)
+                    Text("Advanced").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.bone)
                     Spacer()
-                    Text("Driving, USB audio, radio and more").font(.callout).foregroundStyle(.secondary)
+                    Text("Driving, USB audio, radio and more").font(.system(size: 12)).foregroundStyle(Palette.ash)
                 }
             }
-            .tint(mint)
+            .tint(Palette.sodium)
             Text("Saved F10 choices take priority. Choose Default in F10 to use the launcher setting.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var advanced: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Experimental · supported Series build").font(.headline).foregroundStyle(mint)
+            Text("Experimental · supported Series build")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Palette.sodium)
             Text("Driving, game effects, map gestures, USB audio and prompt replacement need a supported build. Default follows the launch environment.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.ash)
+                .fixedSize(horizontal: false, vertical: true)
             ForEach(PadOptions.advanced, id: \.title) { section in
                 group(section.title, section.options, live: section.live)
             }
             let colorReason = settings.padDisabledReason(PadOptions.rgb)
             let colorHelp = colorReason ?? "Enter six hexadecimal digits, such as 2864FF. Clear to inherit. Applies on the next launch."
-            Panel {
+            Panel(spacing: 8) {
                 HStack {
-                    Text("Custom light RGB").fontWeight(.medium)
+                    Text("Custom light RGB").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.bone)
                     Spacer()
                     TextField("RRGGBB", text: Binding(
                         get: { settings.values[PadOptions.rgb] ?? "" },
@@ -155,8 +178,7 @@ struct PadPanel: View {
                         .accessibilityHint(colorHelp)
                         .disabled(colorReason != nil)
                 }
-                Text(colorHelp)
-                    .font(.callout).foregroundStyle(.secondary)
+                Text(colorHelp).font(.system(size: 12)).foregroundStyle(Palette.ash)
             }.help(colorReason ?? PadOptions.rgb)
         }
     }
@@ -172,22 +194,26 @@ struct PadPanel: View {
     private func group(_ title: String, _ options: [Option], live: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(title.uppercased()).tracking(1.4).accessibilityAddTraits(.isHeader)
+                Text(title.uppercased()).tracking(1.1).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if !live || options.contains(where: { settings.padDisabledReason($0.id) == nil }) {
-                    Text(live ? "Live in F10" : "Next launch").foregroundStyle(live ? mint : .secondary)
+                    Text(live ? "Live in F10" : "Next launch").foregroundStyle(live ? Palette.teal : Palette.muted)
                 }
-            }.font(.caption.bold()).foregroundStyle(.secondary)
-            Panel {
+            }.font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.muted)
+            Panel(spacing: 10) {
                 ForEach(options) { option in
                     let reason = settings.padDisabledReason(option.id)
                     let help = reason ?? hint(option)
-                    if option.id != options.first?.id { Divider() }
+                    if option.id != options.first?.id { HairlineDivider(subtle: true) }
                     HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(option.name).fontWeight(.medium)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(option.name)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(reason == nil ? Palette.bone : Palette.muted)
                             if !help.isEmpty {
-                                Text(help).font(.callout).foregroundStyle(.secondary)
+                                Text(help)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(reason != nil ? Palette.ember : Palette.ash)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }

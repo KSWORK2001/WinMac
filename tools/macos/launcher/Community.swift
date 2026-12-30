@@ -84,6 +84,7 @@ final class CommunityStore: ObservableObject {
 
 struct ConfigsPage: View {
     @ObservedObject var s: Session
+    var sidebarToggle: AnyView = AnyView(EmptyView())
     @StateObject private var store = CommunityStore()
     @AppStorage("communityTab") private var tab = "community"
     @AppStorage("communitySortOrder") private var sort = CommunitySort.match
@@ -114,36 +115,40 @@ struct ConfigsPage: View {
 
     var body: some View {
         let shown = list
-        SidePanel(title: "Details", shown: $inspector, width: 310) {
-            GeometryReader { space in
-                VStack(spacing: 0) {
-                    // The filters side by side need more room than the page has beside its details in a middling window.
-                    bar(wide: space.size.width > 1020, count: shown.count)
-                    Divider()
-                    notices
-                    if tab == "community" { community(shown, wide: space.size.width > 560) } else { mine }
-                }
-            }
-        } side: {
-            if tab == "community" {
-                detail(shown.first { $0.id == selection } ?? shown.first)
-            } else {
-                mineDetail(store.saved.first { $0.id == mineSelection } ?? store.saved.first)
-            }
-        }
-        .searchable(text: $search, prompt: "Chip, setting or name")
-        .toolbar {
-            ToolbarItem {
+        VStack(spacing: 0) {
+            PageHeader("Configs", subtitle: Page.configs.subtitle) {
+                sidebarToggle
+                DarkSearchField(prompt: "Chip, setting or name", text: $search)
                 Button("Share my settings…") { sharing = SavedConfig(name: "", from: s.settings) }
+                    .buttonStyle(HairlineButtonStyle())
                     .disabled(!store.online || ConfigMapping.switches(from: s.settings).isEmpty)
                     .help("Share the settings you play with now")
-            }
-            ToolbarItem {
-                Button { Task { await store.load() } } label: { Label("Load again", systemImage: "arrow.clockwise") }.disabled(store.loading)
-            }
-            ToolbarItem {
-                Button { inspector.toggle() } label: { Label("Details", systemImage: "sidebar.right") }
+                Button { Task { await store.load() } } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(IconToolbarButtonStyle())
+                    .disabled(store.loading)
+                    .help("Load again")
+                    .accessibilityLabel("Load again")
+                Button { inspector.toggle() } label: { Image(systemName: "sidebar.right") }
+                    .buttonStyle(IconToolbarButtonStyle(active: inspector))
                     .help(inspector ? "Hide the details" : "Show the details")
+                    .accessibilityLabel("Details")
+            }
+            SidePanel(title: "Details", shown: $inspector, width: 320) {
+                GeometryReader { space in
+                    VStack(spacing: 0) {
+                        // The filters side by side need more room than the page has beside its details in a middling window.
+                        bar(wide: space.size.width > 1020, count: shown.count)
+                        HairlineDivider()
+                        notices
+                        if tab == "community" { community(shown, wide: space.size.width > 560) } else { mine }
+                    }
+                }
+            } side: {
+                if tab == "community" {
+                    detail(shown.first { $0.id == selection } ?? shown.first)
+                } else {
+                    mineDetail(store.saved.first { $0.id == mineSelection } ?? store.saved.first)
+                }
             }
         }
         .task { await store.load() }
@@ -197,10 +202,7 @@ struct ConfigsPage: View {
 
     private func bar(wide: Bool, count: Int) -> some View {
         HStack(spacing: 12) {
-            Picker("List", selection: $tab) {
-                Text("Community").tag("community")
-                Text("My configs").tag("mine")
-            }.pickerStyle(.segmented).labelsHidden().fixedSize()
+            SpectralTabBar(items: [("community", "Community"), ("mine", "My configs")], selection: $tab, expand: false)
             if tab == "community" {
                 if wide {
                     sortPicker.fixedSize()
@@ -212,13 +214,19 @@ struct ConfigsPage: View {
                 Spacer(minLength: 4)
                 if store.loading { ProgressView().controlSize(.small) }
                 Text(count == store.configs.count ? "\(count) configs" : "\(count) of \(store.configs.count)")
-                    .foregroundStyle(.secondary).monospacedDigit().fixedSize()
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.muted)
+                    .monospacedDigit()
+                    .fixedSize()
             } else {
                 Spacer()
-                Button("Paste a line…") { importing = true }
-                Button("Save my settings…") { newName = ""; saving = true }
+                Button("Paste a line…") { importing = true }.buttonStyle(HairlineButtonStyle())
+                Button("Save my settings…") { newName = ""; saving = true }.buttonStyle(HairlineButtonStyle(emphasized: true))
             }
-        }.padding(.horizontal, 20).padding(.vertical, 10)
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 6)
+        .background(Palette.void)
     }
 
     private var sortPicker: some View {
@@ -235,76 +243,114 @@ struct ConfigsPage: View {
         Picker("Memory", selection: $filter.memory) {
             ForEach(ConfigFilter.Memory.allCases) { Text($0.rawValue).tag($0) }
         }.labelsHidden().fixedSize()
-        Toggle("With a frame rate", isOn: $filter.onlyWithFPS).fixedSize()
+        Toggle("With a frame rate", isOn: $filter.onlyWithFPS)
+            .font(.system(size: 12.5))
+            .foregroundStyle(Palette.ash)
+            .fixedSize()
     }
 
     @ViewBuilder private var notices: some View {
         let beaten = s.f10Wins().filter { !ConfigMapping.personal.contains($0.id) }
         if !beaten.isEmpty || !s.f10Cleared.isEmpty {
-            F10Note(s: s, wins: beaten).padding(.horizontal, 20).padding(.vertical, 9)
+            F10Note(s: s, wins: beaten).padding(.horizontal, 24).padding(.vertical, 10)
         }
         if let message = store.message {
-            HStack {
-                Text(message).wraps()
-                Spacer()
-                if let undo, message.contains(undo.name) {
-                    Button("Undo") {
-                        s.settings = undo.settings
-                        self.undo = nil
-                        store.message = "Your earlier settings are back."
+            VStack(spacing: 0) {
+                SpectralTopRule(state: .ready)
+                HStack(spacing: 10) {
+                    Text(message).font(.system(size: 12.5)).foregroundStyle(Palette.bone).wraps()
+                    Spacer()
+                    if let undo, message.contains(undo.name) {
+                        Button("Undo") {
+                            s.settings = undo.settings
+                            self.undo = nil
+                            store.message = "Your earlier settings are back."
+                        }.buttonStyle(HairlineButtonStyle())
                     }
+                    Button("OK") { store.message = nil; undo = nil }.buttonStyle(HairlineButtonStyle())
                 }
-                Button("OK") { store.message = nil; undo = nil }
-            }.padding(.horizontal, 20).padding(.vertical, 9).background(mint.opacity(0.13))
+                .padding(.horizontal, 24)
+                .padding(.vertical, 9)
+                .background(Palette.plateElevated)
+                HairlineDivider()
+            }
         }
         if !store.online && tab == "community" {
-            Label("The community server does not answer. This is the last list this Mac has. Preferring and sharing need a connection.", systemImage: "wifi.slash")
-                .font(.callout).foregroundStyle(warning).wraps()
-                .padding(.horizontal, 20).padding(.vertical, 9).frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 10) {
+                SpectralDash(state: .caution)
+                Text("The community server does not answer. This is the last list this Mac has. Preferring and sharing need a connection.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.ember)
+                    .wraps()
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.plate)
+            HairlineDivider()
         }
     }
 
     // MARK: Community
 
     @ViewBuilder private func community(_ shown: [CommunityConfig], wide: Bool) -> some View {
-        if shown.isEmpty && !store.loading {
-            ContentUnavailableView {
-                Label("No config fits", systemImage: "line.3.horizontal.decrease.circle")
-            } description: {
-                Text("Choose any chip and any memory to see more, or share your own.")
-            } actions: {
-                Button("Show all") { filter = ConfigFilter(); search = "" }
-            }
-        } else {
-            List(shown, selection: $selection) { c in
-                HStack(spacing: 14) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            Text(c.title).fontWeight(.medium).lineLimit(1)
-                            if c.verified { Image(systemName: "checkmark.seal.fill").foregroundStyle(mint).help("Tested by the maintainer").accessibilityLabel("Tested by the maintainer") }
-                            if c.isNew() { Tag("New", color: mint) }
-                            if c.mine { Tag("Yours", color: .purple) }
+        if shown.isEmpty && store.loading {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(0..<7, id: \.self) { i in
+                        HStack(spacing: 14) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                RoundedRectangle(cornerRadius: 3)
+                                    .fill(Palette.plateElevated)
+                                    .frame(width: i.isMultiple(of: 2) ? 210 : 170, height: 12)
+                                RoundedRectangle(cornerRadius: 3)
+                                    .fill(Palette.plate)
+                                    .frame(width: 120, height: 10)
+                            }
+                            Spacer()
+                            RoundedRectangle(cornerRadius: 3).fill(Palette.plate).frame(width: 72, height: 11)
+                            if wide {
+                                RoundedRectangle(cornerRadius: 3).fill(Palette.plate).frame(width: 58, height: 11)
+                            }
+                            RoundedRectangle(cornerRadius: 3).fill(Palette.plate).frame(width: 34, height: 11)
                         }
-                        Text(c.name == c.title ? (c.author.isEmpty ? "No name given" : c.author) : c.name)
-                            .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 14)
+                        HairlineDivider(subtle: true).padding(.leading, 24)
                     }
-                    Spacer(minLength: 6)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(c.hardware.chip ?? "Any chip")
-                        Text(c.ramTag).font(.callout).foregroundStyle(.secondary)
-                    }.frame(width: 88, alignment: .leading)
-                    if wide {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(c.fps.map { String(format: "%g fps", $0) } ?? "No fps").foregroundStyle(c.fps == nil ? .secondary : .primary)
-                            if c.fps != nil { Text(c.fpsSource == "measured" ? "Measured" : "Typed").font(.callout).foregroundStyle(.secondary) }
-                        }.frame(width: 74, alignment: .leading)
-                        Text(c.created?.formatted(.dateTime.day().month(.abbreviated)) ?? "").foregroundStyle(.secondary).frame(width: 58, alignment: .leading)
+                }
+            }
+            .background(Palette.void)
+            .accessibilityLabel("Loading configs")
+        } else if shown.isEmpty && !store.loading {
+            VStack(spacing: 10) {
+                Image(systemName: "line.3.horizontal.decrease.circle")
+                    .font(.system(size: 26, weight: .light))
+                    .foregroundStyle(Palette.muted)
+                Text("No config fits").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.bone)
+                Text("Choose any chip and any memory to see more, or share your own.")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.ash)
+                Button("Show all") { filter = ConfigFilter(); search = "" }
+                    .buttonStyle(HairlineButtonStyle(emphasized: true))
+                    .padding(.top, 4)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Palette.void)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(shown) { c in
+                        let selected = selection == c.id || (selection == nil && c.id == shown.first?.id)
+                        CommunityRow(c: c, wide: wide, selected: selected) {
+                            selection = c.id
+                        }
+                        HairlineDivider(subtle: true).padding(.leading, 24)
                     }
-                    Label("\(c.prefers)", systemImage: c.preferred ? "hand.thumbsup.fill" : "hand.thumbsup")
-                        .foregroundStyle(c.preferred ? AnyShapeStyle(mint) : AnyShapeStyle(.secondary)).monospacedDigit().frame(width: 48, alignment: .leading)
-                        .accessibilityLabel("\(c.prefers) players prefer it")
-                }.padding(.vertical, 5).tag(c.id)
-            }.listStyle(.inset(alternatesRowBackgrounds: true))
+                }
+                .padding(.bottom, 20)
+            }
+            .background(Palette.void)
         }
     }
 
@@ -320,39 +366,49 @@ struct ConfigsPage: View {
         ScrollView {
             if let c {
                 VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(c.title).font(.title3.bold()).wraps()
-                        if c.name != c.title { Text(c.name).foregroundStyle(.secondary).wraps() }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(c.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.bone).wraps()
+                        if c.name != c.title { Text(c.name).font(.system(size: 12.5)).foregroundStyle(Palette.ash).wraps() }
                     }
                     HStack(spacing: 6) {
-                        if c.verified { Tag("Maintainer tested", color: mint) }
-                        Tag(fit(c))
+                        if c.verified { Tag("Maintainer tested", color: Palette.teal) }
+                        Tag(fit(c), color: Palette.ash)
                     }
-                    HStack {
-                        Button("Use these settings") { use(c.title, c.switches) }.disabled(s.running)
-                            .buttonStyle(Primary()).help(s.running ? "Stop the game first." : "Your settings are kept, so you can go back")
-                    }
-                    HStack {
+                    Button("Use these settings") { use(c.title, c.switches) }
+                        .disabled(s.running)
+                        .buttonStyle(Primary())
+                        .help(s.running ? "Stop the game first." : "Your settings are kept, so you can go back")
+                    HStack(spacing: 8) {
                         Button { Task { await store.prefer(c) } } label: {
                             Label(c.preferred ? "Preferred" : "Prefer", systemImage: c.preferred ? "hand.thumbsup.fill" : "hand.thumbsup")
-                        }.disabled(!store.online || c.mine)
-                            .help(c.mine ? "Your own config" : "Tell others that it works well for you. Once per Mac.")
+                        }
+                        .buttonStyle(HairlineButtonStyle(emphasized: c.preferred))
+                        .disabled(!store.online || c.mine)
+                        .help(c.mine ? "Your own config" : "Tell others that it works well for you. Once per Mac.")
                         Button("Save") {
                             store.save(SavedConfig(name: c.name, switches: c.switches))
                             store.message = "Saved under My configs."
-                        }
+                        }.buttonStyle(HairlineButtonStyle())
                         Spacer()
                         Menu {
                             Button("Copy the switch line") { copy(c.line) }
                             Button("Copy link") { copy(store.client.link(c.id).absoluteString) }
                             if store.online && !c.mine { Button("Report…") { reporting = c } }
                             if c.mine { Button("Remove from the community", role: .destructive) { Task { await store.unshare(c) } } }
-                        } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize().accessibilityLabel("More")
+                        } label: { Image(systemName: "ellipsis.circle").foregroundStyle(Palette.ash) }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                        .accessibilityLabel("More")
                     }
-                    if !c.note.isEmpty { Text(c.note).wraps().textSelection(.enabled) }
-                    Divider()
-                    Text("Tested on").font(.headline)
-                    VStack(alignment: .leading, spacing: 8) {
+                    if !c.note.isEmpty {
+                        Text(c.note).font(.system(size: 12.5)).foregroundStyle(Palette.bone.opacity(0.9)).lineSpacing(3).wraps().textSelection(.enabled)
+                    }
+                    HairlineDivider()
+                    Text("TESTED ON")
+                        .font(.system(size: 11, weight: .semibold))
+                        .tracking(0.8)
+                        .foregroundStyle(Palette.muted)
+                    VStack(alignment: .leading, spacing: 7) {
                         Fact("Chip", (c.hardware.chip ?? "Any") + (c.hardware.gpuCores.map { ", \($0)-core GPU" } ?? ""))
                         Fact("Memory", c.hardware.ramGB.map { "\($0) GB" } ?? "Any")
                         if let model = c.hardware.model { Fact("Mac", model + (c.hardware.fanless == true ? ", no fan" : "")) }
@@ -361,10 +417,19 @@ struct ConfigsPage: View {
                         Fact("Frame rate", c.fps.map { String(format: "%g fps, ", $0) + (c.fpsSource == "measured" ? "measured by WinMac" : "typed by the player") } ?? "Not given")
                         Fact("Added", (c.created?.formatted(date: .abbreviated, time: .omitted) ?? "") + (c.author.isEmpty ? "" : ", by \(c.author)"))
                     }
-                    Divider()
+                    HairlineDivider()
                     Changes(list: ConfigFacts.changes(applying: c.switches, to: s.settings, in: .app),
                             beaten: beaten(ConfigMapping.apply(c.switches, to: s.settings)))
                 }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Text(store.loading
+                     ? "Loading community configs for this Mac…"
+                     : "Select a community config to inspect its hardware profile and which settings it changes.")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.ash)
+                    .wraps()
+                    .padding(18)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -385,28 +450,34 @@ struct ConfigsPage: View {
 
     @ViewBuilder private var mine: some View {
         if store.saved.isEmpty {
-            ContentUnavailableView {
-                Label("Nothing saved yet", systemImage: "square.and.arrow.down")
-            } description: {
+            VStack(spacing: 10) {
+                Image(systemName: "square.and.arrow.down")
+                    .font(.system(size: 26, weight: .light))
+                    .foregroundStyle(Palette.muted)
+                Text("Nothing saved yet").font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.bone)
                 Text("Save the settings you play with, and switch between them here.")
-            } actions: {
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.ash)
                 Button("Save my settings…") { newName = ""; saving = true }
+                    .buttonStyle(HairlineButtonStyle(emphasized: true))
+                    .padding(.top, 4)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Palette.void)
         } else {
-            List(store.saved, selection: $mineSelection) { c in
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            Text(c.name).fontWeight(.medium).lineLimit(1)
-                            if c.backup { Tag("Backup", color: warning) }
-                            if c.sharedID != nil { Tag("Shared", color: mint) }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(store.saved) { c in
+                        let selected = mineSelection == c.id || (mineSelection == nil && c.id == store.saved.first?.id)
+                        SavedConfigRow(c: c, selected: selected) {
+                            mineSelection = c.id
                         }
-                        Text(ConfigTitle.of(c.switches)).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        HairlineDivider(subtle: true).padding(.leading, 24)
                     }
-                    Spacer()
-                    Text(c.created.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.secondary)
-                }.padding(.vertical, 5).tag(c.id)
-            }.listStyle(.inset(alternatesRowBackgrounds: true))
+                }
+                .padding(.bottom, 20)
+            }
+            .background(Palette.void)
         }
     }
 
@@ -415,9 +486,9 @@ struct ConfigsPage: View {
             if let c {
                 let line = SwitchLine.format(c.switches)
                 VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(c.name).font(.title3.bold()).wraps()
-                        Text(ConfigTitle.of(c.switches)).foregroundStyle(.secondary).wraps()
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(c.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.bone).wraps()
+                        Text(ConfigTitle.of(c.switches)).font(.system(size: 12.5)).foregroundStyle(Palette.ash).wraps()
                     }
                     Button("Use these settings") {
                         let before = s.settings
@@ -426,52 +497,179 @@ struct ConfigsPage: View {
                         undo = (before, c.name)
                         store.message = "You now play with “\(c.name)”. Your earlier settings are in My configs."
                     }.buttonStyle(Primary()).disabled(s.running)
-                    HStack {
+                    HStack(spacing: 8) {
                         Button("Share…") { sharing = c }
+                            .buttonStyle(HairlineButtonStyle())
                             .disabled(line.isEmpty || c.sharedID != nil || !store.online)
                             .help(c.sharedID != nil ? "Already shared" : "Share it with the community")
                         Button("Rename…") { newName = c.name; renaming = c }
+                            .buttonStyle(HairlineButtonStyle())
                         Spacer()
                         Menu {
                             Button("Copy the switch line") { copy(line) }.disabled(line.isEmpty)
                             if let id = c.sharedID { Button("Copy community link") { copy(store.client.link(id).absoluteString) } }
                             Button("Delete", role: .destructive) { store.remove(c) }
-                        } label: { Image(systemName: "ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize().accessibilityLabel("More")
+                        } label: { Image(systemName: "ellipsis.circle").foregroundStyle(Palette.ash) }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                        .accessibilityLabel("More")
                     }
-                    Divider()
+                    HairlineDivider()
                     Changes(list: ConfigFacts.difference(from: s.settings, to: c.apply(to: s.settings), in: .app),
                             beaten: beaten(c.apply(to: s.settings)))
                 }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Text("Save your current settings or paste a switch line to compare and switch presets here.")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.ash)
+                    .wraps()
+                    .padding(18)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
     private var importSheet: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Paste a line of switches").font(.title2.bold())
+            Text("Paste a line of switches").font(.system(size: 18, weight: .semibold)).foregroundStyle(Palette.bone)
             Text("As players post them, for example RAYS='1' WINMAC_OUTPUT='1920x1080'. It is saved under My configs. Your settings do not change yet.")
-                .foregroundStyle(.secondary).wraps()
-            TextEditor(text: $importText).font(.system(.callout, design: .monospaced)).frame(height: 110)
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator)).accessibilityLabel("Switches")
+                .font(.system(size: 12.5))
+                .foregroundStyle(Palette.ash)
+                .wraps()
+            TextEditor(text: $importText)
+                .font(.system(size: 12, design: .monospaced))
+                .scrollContentBackground(.hidden)
+                .padding(8)
+                .frame(height: 110)
+                .darkWell()
+                .accessibilityLabel("Switches")
             HStack {
                 let found = SwitchLine.parse(importText)
-                Text(importText.isEmpty ? "" : found.count == 1 ? "1 switch found" : "\(found.count) switches found").foregroundStyle(.secondary)
+                Text(importText.isEmpty ? "" : found.count == 1 ? "1 switch found" : "\(found.count) switches found")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.ash)
                 Spacer()
-                Button("Cancel") { importing = false }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { importing = false }.buttonStyle(HairlineButtonStyle()).keyboardShortcut(.cancelAction)
                 Button("Save") {
                     store.save(SavedConfig(name: ConfigTitle.of(found), switches: found))
                     mineSelection = store.saved.first?.id
                     importText = ""
                     importing = false
-                }.keyboardShortcut(.defaultAction).disabled(found.isEmpty)
+                }.buttonStyle(Primary()).keyboardShortcut(.defaultAction).disabled(found.isEmpty)
             }
-        }.padding(22).frame(width: 520)
+        }
+        .padding(24)
+        .frame(width: 520)
+        .darkSheet()
     }
 
     private func copy(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         store.message = "Copied."
+    }
+}
+
+private struct CommunityRow: View {
+    let c: CommunityConfig
+    let wide: Bool
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                EmissionRailTick(active: selected)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(c.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.bone).lineLimit(1)
+                        if c.verified {
+                            Image(systemName: "checkmark.seal.fill")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(Palette.teal)
+                                .help("Tested by the maintainer")
+                                .accessibilityLabel("Tested by the maintainer")
+                        }
+                        if c.isNew() { Tag("New", color: Palette.sodium) }
+                        if c.mine { Tag("Yours", color: Palette.indigo) }
+                    }
+                    Text(c.name == c.title ? (c.author.isEmpty ? "No name given" : c.author) : c.name)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.ash)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(c.hardware.chip ?? "Any chip").font(.system(size: 12.5)).foregroundStyle(Palette.bone)
+                    Text(c.ramTag).font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                }.frame(width: 92, alignment: .leading)
+                if wide {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(c.fps.map { String(format: "%g fps", $0) } ?? "No fps")
+                            .font(.system(size: 12.5, weight: c.fps == nil ? .regular : .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(c.fps == nil ? Palette.muted : Palette.bone)
+                        if c.fps != nil {
+                            Text(c.fpsSource == "measured" ? "Measured" : "Typed")
+                                .font(.system(size: 11))
+                                .foregroundStyle(c.fpsSource == "measured" ? Palette.teal : Palette.muted)
+                        }
+                    }.frame(width: 78, alignment: .leading)
+                    Text(c.created?.formatted(.dateTime.day().month(.abbreviated)) ?? "")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.muted)
+                        .frame(width: 58, alignment: .leading)
+                }
+                Label("\(c.prefers)", systemImage: c.preferred ? "hand.thumbsup.fill" : "hand.thumbsup")
+                    .font(.system(size: 12))
+                    .foregroundStyle(c.preferred ? Palette.sodium : Palette.ash)
+                    .monospacedDigit()
+                    .frame(width: 48, alignment: .leading)
+                    .accessibilityLabel("\(c.prefers) players prefer it")
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+            .background(selected ? Palette.plateElevated : (hovered ? Palette.plate : .clear))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovered)
+    }
+}
+
+private struct SavedConfigRow: View {
+    let c: SavedConfig
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                EmissionRailTick(active: selected)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(c.name).font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.bone).lineLimit(1)
+                        if c.backup { Tag("Backup", color: Palette.ember) }
+                        if c.sharedID != nil { Tag("Shared", color: Palette.teal) }
+                    }
+                    Text(ConfigTitle.of(c.switches)).font(.system(size: 12)).foregroundStyle(Palette.ash).lineLimit(1)
+                }
+                Spacer()
+                Text(c.created.formatted(date: .abbreviated, time: .shortened))
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.muted)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+            .background(selected ? Palette.plateElevated : (hovered ? Palette.plate : .clear))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovered)
     }
 }
 
@@ -483,22 +681,26 @@ private struct Changes: View {
     var body: some View {
         if !beaten.isEmpty {
             Text("Your F10 choices stay for " + beaten.map(\.name).joined(separator: ", ") + ". You can clear them once you use these settings.")
-                .font(.callout).foregroundStyle(warning).wraps()
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.ember)
+                .wraps()
         }
-        Text(list.isEmpty ? "Nothing would change" : list.count == 1 ? "1 setting would change" : "\(list.count) settings would change").font(.headline)
+        Text(list.isEmpty ? "Nothing would change" : list.count == 1 ? "1 setting would change" : "\(list.count) settings would change")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Palette.bone)
         if list.isEmpty {
-            Text("You already play with these settings.").foregroundStyle(.secondary)
+            Text("You already play with these settings.").font(.system(size: 12.5)).foregroundStyle(Palette.ash)
         }
         VStack(alignment: .leading, spacing: 9) {
             ForEach(list) { change in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(change.name).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(change.name).foregroundStyle(Palette.muted)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(change.from).strikethrough().foregroundStyle(.secondary)
-                        Image(systemName: "arrow.right").font(.caption).foregroundStyle(.secondary).accessibilityLabel("becomes")
-                        Text(change.to).fontWeight(.medium)
+                        Text(change.from).strikethrough().foregroundStyle(Palette.muted)
+                        Image(systemName: "arrow.right").font(.caption).foregroundStyle(Palette.muted).accessibilityLabel("becomes")
+                        Text(change.to).fontWeight(.medium).foregroundStyle(Palette.bone)
                     }
-                }.font(.callout).help(change.id).accessibilityElement(children: .combine)
+                }.font(.system(size: 12)).help(change.id).accessibilityElement(children: .combine)
             }
         }
     }
@@ -526,27 +728,30 @@ struct ShareConfigSheet: View {
         let hw = MacHardware.hardware
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Share your settings").font(.title2.bold())
-                Text("Everything below becomes public. Nothing else is sent.").foregroundStyle(.secondary)
+                Text("Share your settings").font(.system(size: 18, weight: .semibold)).foregroundStyle(Palette.bone)
+                Text("Everything below becomes public. Nothing else is sent.").font(.system(size: 12.5)).foregroundStyle(Palette.ash)
             }
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Title, made from your settings").font(.callout).foregroundStyle(.secondary)
-                        Text(title).font(.headline).wraps()
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("TITLE, MADE FROM YOUR SETTINGS")
+                            .font(.system(size: 11, weight: .semibold))
+                            .tracking(0.6)
+                            .foregroundStyle(Palette.muted)
+                        Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.bone).wraps()
                     }
                     field("Name (optional)", "For example: Quiet evening drive", $name)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("What is it good for? (optional)").font(.callout)
+                        Text("What is it good for? (optional)").font(.system(size: 12)).foregroundStyle(Palette.ash)
                         TextField("What you noticed while you played", text: $note, axis: .vertical).lineLimit(2...4).textFieldStyle(.roundedBorder).labelsHidden()
                     }
                     field("Your name (optional)", "", $author)
                     if let measured {
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack { Text("Result").font(.callout); Tag("Measured by WinMac", color: mint) }
-                            Text(String(format: "%.1f fps", measured.fps)).font(.title2.bold()).monospacedDigit()
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack { Text("Result").font(.system(size: 12)).foregroundStyle(Palette.ash); Tag("Measured by WinMac", color: Palette.teal) }
+                            Text(String(format: "%.1f fps", measured.fps)).font(.system(size: 20, weight: .semibold)).monospacedDigit().foregroundStyle(Palette.bone)
                             Text("In “\(measured.scene)”, version \(measured.sceneVersion)"
-                                 + (measured.low.map { String(format: ". Slowest 5 seconds: %.1f fps", $0) } ?? "")).font(.callout).foregroundStyle(.secondary).wraps()
+                                 + (measured.low.map { String(format: ". Slowest 5 seconds: %.1f fps", $0) } ?? "")).font(.system(size: 12)).foregroundStyle(Palette.ash).wraps()
                         }
                     } else {
                         field("Average frame rate (optional)", "As the counter showed it", $fps)
@@ -554,7 +759,7 @@ struct ShareConfigSheet: View {
                 }.frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 12) {
                     Panel(spacing: 8) {
-                        Text("This Mac").font(.headline)
+                        Text("THIS MAC").font(.system(size: 11, weight: .semibold)).tracking(0.8).foregroundStyle(Palette.muted)
                         Fact("Chip", (hw.chip ?? "Unknown") + (hw.gpuCores.map { ", \($0)-core GPU" } ?? ""))
                         Fact("Memory", "\(MacHardware.ramGB) GB")
                         if let model = hw.model { Fact("Mac", model + (hw.fanless == true ? ", no fan" : "")) }
@@ -562,30 +767,42 @@ struct ShareConfigSheet: View {
                         if let version { Fact("WinMac", version) }
                     }
                     Panel(spacing: 6) {
-                        Text("Never shared").font(.headline)
-                        Text("Your game, folders, saves, controls, logs and serial number.").font(.callout).wraps()
+                        Text("NEVER SHARED").font(.system(size: 11, weight: .semibold)).tracking(0.8).foregroundStyle(Palette.muted)
+                        Text("Your game, folders, saves, controls, logs and serial number.").font(.system(size: 12)).foregroundStyle(Palette.ash).wraps()
                     }
                 }.frame(width: 260)
             }
             DisclosureGroup("The \(config.switches.count) switches") {
-                Text(SwitchLine.format(config.switches)).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+                Text(SwitchLine.format(config.switches))
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .foregroundStyle(Palette.sodium)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .darkWell()
+                    .padding(.top, 6)
             }
-            if let error { Text(error).foregroundStyle(warning).wraps() }
+            .font(.system(size: 12.5))
+            .foregroundStyle(Palette.ash)
+            if let error { Text(error).font(.system(size: 12.5)).foregroundStyle(Palette.ember).wraps() }
             HStack {
-                Text("Leave out links, file hashes and build numbers: the server refuses them.").font(.callout).foregroundStyle(.secondary)
+                Text("Leave out links, file hashes and build numbers: the server refuses them.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.muted)
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Share") { Task { await send() } }.keyboardShortcut(.defaultAction).disabled(sending)
+                Button("Cancel") { dismiss() }.buttonStyle(HairlineButtonStyle()).keyboardShortcut(.cancelAction)
+                Button("Share") { Task { await send() } }.buttonStyle(Primary()).keyboardShortcut(.defaultAction).disabled(sending)
             }
         }
-        .padding(24).frame(width: 700)
+        .padding(24)
+        .frame(width: 700)
+        .darkSheet()
         .onAppear { if name.isEmpty && !config.backup && config.name != title { name = config.name } }
     }
 
     private func field(_ label: String, _ prompt: String, _ text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.callout)
+            Text(label).font(.system(size: 12)).foregroundStyle(Palette.ash)
             TextField(prompt, text: text).textFieldStyle(.roundedBorder).labelsHidden().accessibilityLabel(label)
         }
     }

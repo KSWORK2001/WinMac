@@ -6,6 +6,8 @@ struct SettingsPage: View {
     let open: (Page) -> Void
     /// The option whose explanation shows. The launcher keeps it while another page is open.
     @Binding var selection: String?
+    var onReset: () -> Void = {}
+    var sidebarToggle: AnyView = AnyView(EmptyView())
     @State private var tab = SettingsTab.picture
     @AppStorage("settingsInspector") private var inspector = true
 
@@ -19,13 +21,19 @@ struct SettingsPage: View {
     }
 
     var body: some View {
-        SidePanel(title: "Explanation", shown: $inspector, width: 290) { page } side: {
-            Explanation(s: s, option: shown.first { $0.id == selection } ?? shown.first)
-        }
-        .toolbar {
-            ToolbarItem {
-                Button { inspector.toggle() } label: { Label("Explanation", systemImage: "sidebar.right") }
+        VStack(spacing: 0) {
+            PageHeader("Settings", subtitle: Page.settings.subtitle) {
+                sidebarToggle
+                Button("Reset all", action: onReset)
+                    .buttonStyle(HairlineButtonStyle())
+                    .help("Put every launch option back to its default")
+                Button { inspector.toggle() } label: { Image(systemName: "sidebar.right") }
+                    .buttonStyle(IconToolbarButtonStyle(active: inspector))
                     .help(inspector ? "Hide the explanation" : "Show the explanation")
+                    .accessibilityLabel("Explanation")
+            }
+            SidePanel(title: "Explanation", shown: $inspector, width: 300) { page } side: {
+                Explanation(s: s, option: shown.first { $0.id == selection } ?? shown.first)
             }
         }
         .onAppear {
@@ -41,21 +49,21 @@ struct SettingsPage: View {
             if tab == .picture { FramePath(settings: s.settings) }
             // In a narrow window the five tabs do not fit beside the explanation: a menu takes their place.
             ViewThatFits(in: .horizontal) {
-                sections.pickerStyle(.segmented).labelsHidden().fixedSize()
-                sections.pickerStyle(.menu).fixedSize()
+                SpectralTabBar(items: SettingsTab.allCases.map { ($0, $0.rawValue) }, selection: $tab)
+                Picker("Section", selection: $tab) {
+                    ForEach(SettingsTab.allCases) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.menu).fixedSize()
             }
             VStack(spacing: 0) {
                 ForEach(shown) { option in
-                    if option.id != shown.first?.id { Divider().padding(.leading, 16) }
+                    if option.id != shown.first?.id { HairlineDivider(subtle: true).padding(.leading, 18) }
                     OptionRow(s: s, option: option, selected: selection == option.id) { selection = option.id; inspector = true }
                 }
-            }.card().clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+            .card()
+            .clipShape(RoundedRectangle(cornerRadius: 8))
             extras
         }
-    }
-
-    private var sections: some View {
-        Picker("Section", selection: $tab) { ForEach(SettingsTab.allCases) { Text($0.rawValue).tag($0) } }
     }
 
     @ViewBuilder private var extras: some View {
@@ -67,27 +75,39 @@ struct SettingsPage: View {
         case .effects:
             note("Turning an effect off leaves it out of the shaders that make it. The next start prepares those few shaders again.")
         case .speed:
-            Panel {
-                Text("Prepare shaders now").font(.headline)
+            Panel(spacing: 10) {
+                Text("Prepare shaders now").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.bone)
                 Text("The game makes most shaders while you play, which can stutter in new places. Preparing them first avoids that. All takes much longer than Recent, which covers what you met in earlier sessions. Your settings stay as they are.")
-                    .foregroundStyle(.secondary).wraps()
-                HStack {
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.ash)
+                    .wraps()
+                HStack(spacing: 10) {
                     Button("Prepare recent") { s.start(prepareRecent: true); if s.running { open(.log) } }
+                        .buttonStyle(HairlineButtonStyle())
                     Button("Prepare all") { s.start(prewarmMode: "pipelines"); if s.running { open(.log) } }
-                }.disabled(s.running || s.needsSetup || s.settings.exe.isEmpty)
+                        .buttonStyle(HairlineButtonStyle())
+                }
+                .disabled(s.running || s.needsSetup || s.settings.exe.isEmpty)
+                .padding(.top, 2)
             }
         case .game:
             Panel {
                 Toggle(isOn: $s.settings.keepLog) {
-                    Text("Keep a log of each session")
-                    Text("Saved in bench-logs in the WinMac folder. Turn it on to look into a crash.").foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Keep a log of each session").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.bone)
+                        Text("Saved in bench-logs in the WinMac folder. Turn it on to look into a crash.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Palette.ash)
+                    }
                 }.toggleStyle(.switch)
             }
         case .world: EmptyView()
         }
     }
 
-    private func note(_ text: String) -> some View { Text(text).font(.callout).foregroundStyle(.secondary).wraps() }
+    private func note(_ text: String) -> some View {
+        Text(text).font(.system(size: 12.5)).foregroundStyle(Palette.ash).wraps()
+    }
 }
 
 /// One option: what it is, its menu, and a way back to its default.
@@ -96,6 +116,7 @@ struct OptionRow: View {
     let option: Option
     var selected = false
     var select: (() -> Void)?
+    @State private var hovered = false
 
     private var hint: String {
         switch option.id {
@@ -109,37 +130,59 @@ struct OptionRow: View {
 
     var body: some View {
         let reason = s.settings.inactiveReason(option.id)
-        HStack(spacing: 10) {
+        let modified = s.settings.values[option.id] != nil
+        HStack(spacing: 12) {
+            if select != nil {
+                EmissionRailTick(active: selected)
+            }
             // Only the words choose the row. A gesture around the menu and the button could take their clicks.
             if let select {
-                Button(action: select) { words(reason).contentShape(Rectangle()) }.buttonStyle(.plain)
+                Button(action: select) { words(reason, modified: modified).contentShape(Rectangle()) }.buttonStyle(.plain)
                     .accessibilityHint("Explains this option")
-            } else { words(reason) }
-            if s.settings.values[option.id] != nil {
-                Button { set(nil) } label: { Image(systemName: "arrow.uturn.backward") }
-                    .buttonStyle(.borderless).help("Back to the default")
-                    .accessibilityLabel("Set \(option.name) back to its default")
+            } else { words(reason, modified: modified) }
+            if modified {
+                Button { set(nil) } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Palette.ash)
+                }
+                .buttonStyle(.plain)
+                .frame(width: 24, height: 24)
+                .help("Back to the default")
+                .accessibilityLabel("Set \(option.name) back to its default")
             }
-            OptionPicker(s: s, option: option) { select?() }.frame(width: 230, alignment: .trailing).disabled(reason != nil)
+            OptionPicker(s: s, option: option) { select?() }
+                .frame(width: 230, alignment: .trailing)
+                .disabled(reason != nil)
         }
-        .padding(.horizontal, 16).frame(minHeight: 50)
-        .background(selected ? mint.opacity(0.13) : .clear)
+        .padding(.horizontal, 18)
+        .frame(minHeight: 54)
+        .background(selected ? Palette.plateElevated : (hovered ? Palette.plateElevated.opacity(0.45) : .clear))
+        .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovered)
         .help(option.id)
     }
 
-    private func words(_ reason: String?) -> some View {
+    private func words(_ reason: String?, modified: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(option.name).fontWeight(.medium)
+            HStack(spacing: 7) {
+                Text(option.name)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(reason == nil ? Palette.bone : Palette.muted)
+                if modified && reason == nil {
+                    Circle().fill(Palette.sodium).frame(width: 5, height: 5)
+                }
+            }
             if let reason {
-                Text(reason).font(.callout).foregroundStyle(warning).wraps()
+                Text(reason).font(.system(size: 12)).foregroundStyle(Palette.ember).wraps()
             } else if select == nil {
                 // Controls has no explanation beside the list, so it shows the whole hint.
                 let text = hint.isEmpty ? Catalogue.app[option.id]?.summary ?? "" : hint
-                if !text.isEmpty { Text(text).font(.callout).foregroundStyle(.secondary).wraps() }
+                if !text.isEmpty { Text(text).font(.system(size: 12)).foregroundStyle(Palette.ash).wraps() }
             } else if let info = Catalogue.app[option.id] {
-                Text(info.gist).font(.callout).foregroundStyle(.secondary).lineLimit(3)
+                Text(info.gist).font(.system(size: 12)).foregroundStyle(Palette.ash).lineLimit(3)
             }
-        }.padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(.vertical, 11).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func set(_ value: String?) {
@@ -192,28 +235,56 @@ struct F10Note: View {
 
     var body: some View {
         if !wins.isEmpty {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(warning).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(wins.count == 1 ? "1 choice you made in the game with F10 is used instead"
-                         : "\(wins.count) choices you made in the game with F10 are used instead").fontWeight(.semibold).wraps()
-                    ForEach(wins) { win in
-                        Text("\(win.name): \(win.chosen), not \(win.asked)").font(.callout).foregroundStyle(.secondary).wraps()
+            VStack(spacing: 0) {
+                SpectralTopRule(state: .caution)
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Palette.ember)
+                        .padding(.top, 2)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(wins.count == 1 ? "1 choice you made in the game with F10 is used instead"
+                             : "\(wins.count) choices you made in the game with F10 are used instead")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Palette.bone)
+                            .wraps()
+                        ForEach(wins) { win in
+                            Text("\(win.name): \(win.chosen), not \(win.asked)")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Palette.ash)
+                                .wraps()
+                        }
                     }
+                    Spacer(minLength: 8)
+                    Button(wins.count == 1 ? "Clear it" : "Clear them") { s.clearF10(wins) }
+                        .buttonStyle(HairlineButtonStyle())
+                        .disabled(s.running)
+                        .help(s.running ? "Quit the game first." : "The game then uses the settings of WinMac. Your other F10 choices stay.")
                 }
-                Spacer(minLength: 8)
-                Button(wins.count == 1 ? "Clear it" : "Clear them") { s.clearF10(wins) }.disabled(s.running)
-                    .help(s.running ? "Quit the game first." : "The game then uses the settings of WinMac. Your other F10 choices stay.")
-            }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                .background(warning.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                .padding(14)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.plateElevated, in: RoundedRectangle(cornerRadius: 8))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.ember.opacity(0.42), lineWidth: 1))
         } else if !s.f10Cleared.isEmpty {
-            HStack {
-                Text("Cleared. The game uses the settings of WinMac from the next start.").wraps()
-                Spacer(minLength: 8)
-                Button("Undo") { s.undoF10() }.disabled(s.running)
-                Button("OK") { s.forgetF10() }
-            }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                .background(mint.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+            VStack(spacing: 0) {
+                SpectralTopRule(state: .ready)
+                HStack(spacing: 10) {
+                    Text("Cleared. The game uses the settings of WinMac from the next start.")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Palette.bone)
+                        .wraps()
+                    Spacer(minLength: 8)
+                    Button("Undo") { s.undoF10() }.buttonStyle(HairlineButtonStyle()).disabled(s.running)
+                    Button("OK") { s.forgetF10() }.buttonStyle(HairlineButtonStyle())
+                }
+                .padding(14)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.plateElevated, in: RoundedRectangle(cornerRadius: 8))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.teal.opacity(0.4), lineWidth: 1))
         }
     }
 }
@@ -237,13 +308,21 @@ private struct Explanation: View {
         ScrollView {
             if let option {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(option.name).font(.title3.bold())
+                    Text(option.name)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Palette.bone)
                     if let info = Catalogue.app[option.id] {
                         // The option's own text says more about its choices, and changes with the state of this Mac.
-                        Text(live ?? info.summary).wraps()
-                        Divider()
+                        Text(live ?? info.summary)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Palette.bone.opacity(0.9))
+                            .lineSpacing(3)
+                            .wraps()
+                        HairlineDivider()
                         SwitchFacts(info: info)
-                    } else if let live { Text(live).wraps() }
+                    } else if let live {
+                        Text(live).font(.system(size: 12.5)).foregroundStyle(Palette.ash).lineSpacing(3).wraps()
+                    }
                 }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -264,95 +343,130 @@ struct SwitchFacts: View {
 
     var body: some View {
         let mine = MacHardware.familyNumber
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 8) {
             Fact("Default", info.label(info.defaultValue(family: mine)))
             if let needs = info.needs { Fact("Needs", needs) }
             Fact("Status", info.status.label)
             if let others { Fact("Others use", others) }
         }
         // On a line of its own: a name broken with a hyphen could be copied wrongly.
-        Text(info.key).font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
-            .lineLimit(1).minimumScaleFactor(0.6).textSelection(.enabled)
-        Text("Tested on").font(.headline)
-        VStack(alignment: .leading, spacing: 7) {
+        Text(info.key)
+            .font(.system(size: 11.5, design: .monospaced))
+            .foregroundStyle(Palette.sodium)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .textSelection(.enabled)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .darkWell()
+
+        Text("TESTED ON")
+            .font(.system(size: 11, weight: .semibold))
+            .tracking(0.8)
+            .foregroundStyle(Palette.muted)
+            .padding(.top, 4)
+
+        VStack(alignment: .leading, spacing: 6) {
             ForEach(Catalogue.app.chips.families) { family in
                 let result = info.tested?[String(family.family)]
-                HStack(spacing: 8) {
-                    Image(systemName: result == nil ? "circle.dashed" : "checkmark.circle.fill")
-                        .foregroundStyle(result == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(mint)).accessibilityHidden(true)
+                HStack(spacing: 10) {
+                    SpectralDash(state: result == "measured" ? .live : result == "played" ? .ready : .inactive, width: 10)
                     Text(family.label + (family.family == mine ? " (this Mac)" : ""))
+                        .foregroundStyle(family.family == mine ? Palette.bone : Palette.ash)
                     Spacer()
-                    Text(result == "measured" ? "Measured" : result == "played" ? "Played" : "No result").foregroundStyle(.secondary)
-                }.font(.callout).accessibilityElement(children: .combine)
+                    Text(result == "measured" ? "Measured" : result == "played" ? "Played" : "No result")
+                        .foregroundStyle(result == nil ? Palette.muted : Palette.bone.opacity(0.85))
+                }
+                .font(.system(size: 12))
+                .accessibilityElement(children: .combine)
             }
         }
         if let effect = info.effect {
-            Text("Result").font(.headline)
-            Text(effect).font(.callout).textSelection(.enabled).wraps()
+            Text("RESULT")
+                .font(.system(size: 11, weight: .semibold))
+                .tracking(0.8)
+                .foregroundStyle(Palette.muted)
+                .padding(.top, 4)
+            Text(effect)
+                .font(.system(size: 12.5))
+                .foregroundStyle(Palette.bone.opacity(0.9))
+                .lineSpacing(3)
+                .textSelection(.enabled)
+                .wraps()
         }
     }
 }
 
 /// How large the game draws, and how large the picture becomes, to scale.
+/// Framed as a quarantined technical plate in the Spectral Darkroom system.
 private struct FramePath: View {
     let settings: Settings
 
     var body: some View {
-        let size = Self.output(settings)
-        let drawn = Self.drawn(settings)
-        let screen = Self.screen
-        let fit = min(210 / screen.width, 130 / screen.height)
-        HStack(spacing: 26) {
+        let size = FrameMath.output(settings)
+        let drawn = FrameMath.drawn(settings)
+        let screen = FrameMath.screen
+        let fit = min(196 / screen.width, 118 / screen.height)
+        HStack(spacing: 24) {
             ZStack(alignment: .bottomLeading) {
-                frame(screen, fit, .secondary, fill: 0)
-                frame(CGSize(width: min(size.width, screen.width), height: min(size.height, screen.height)), fit, mint, fill: 0.12)
-                frame(drawn, fit, mint, fill: 0.9)
-            }.accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 12) {
-                let facts = [("The game draws", "About " + text(drawn)), ("Upscaled to", text(size)), ("Your display", text(screen))]
+                frame(screen, fit, Palette.muted, fill: 0, dashed: true)
+                frame(CGSize(width: min(size.width, screen.width), height: min(size.height, screen.height)), fit, Palette.teal, fill: 0.08)
+                frame(drawn, fit, Palette.sodium, fill: 0.22)
+            }
+            .padding(14)
+            .darkWell()
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 14) {
+                let facts: [(String, String, Color)] = [
+                    ("The game draws", "About " + FrameMath.spacedSize(drawn), Palette.sodium),
+                    ("Upscaled to", FrameMath.spacedSize(size), Palette.teal),
+                    ("Your display", FrameMath.spacedSize(screen), Palette.muted)
+                ]
                 // Side by side where they fit, else below each other.
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .top, spacing: 30) { ForEach(facts, id: \.0) { fact($0.0, $0.1).fixedSize() } }
-                    VStack(alignment: .leading, spacing: 6) { ForEach(facts, id: \.0) { fact($0.0, $0.1).fixedSize() } }
+                    HStack(alignment: .top, spacing: 28) { ForEach(facts, id: \.0) { fact($0.0, $0.1, color: $0.2).fixedSize() } }
+                    VStack(alignment: .leading, spacing: 8) { ForEach(facts, id: \.0) { fact($0.0, $0.1, color: $0.2).fixedSize() } }
                 }
                 Text(String(format: "%.1f million pixels are drawn for each frame. Fewer pixels means more frames per second.",
                             drawn.width * drawn.height / 1_000_000))
-                    .font(.callout).foregroundStyle(.secondary).wraps()
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.ash)
+                    .wraps()
             }
             Spacer(minLength: 0)
-        }.padding(18).frame(maxWidth: .infinity, alignment: .leading).card()
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 
-    private func text(_ size: CGSize) -> String { "\(Int(size.width)) × \(Int(size.height))" }
-
-    private func fact(_ name: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(name).font(.callout).foregroundStyle(.secondary)
-            Text(value).font(.title3.weight(.semibold)).monospacedDigit()
+    private func fact(_ name: String, _ value: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Rectangle().fill(color).frame(width: 8, height: 2)
+                Text(name.uppercased())
+                    .font(.system(size: 11, weight: .semibold))
+                    .tracking(0.6)
+                    .foregroundStyle(Palette.muted)
+            }
+            Text(value)
+                .font(.system(size: 18, weight: .semibold))
+                .fontWidth(.condensed)
+                .monospacedDigit()
+                .foregroundStyle(Palette.bone)
         }.accessibilityElement(children: .combine)
     }
 
-    private func frame(_ size: CGSize, _ fit: CGFloat, _ color: Color, fill: Double) -> some View {
-        RoundedRectangle(cornerRadius: 4).fill(color.opacity(fill))
-            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(color, lineWidth: 1))
-            .frame(width: size.width * fit, height: size.height * fit)
-    }
-
-    static var screen: CGSize {
-        guard let main = NSScreen.main else { return CGSize(width: 2560, height: 1600) }
-        return CGSize(width: main.frame.width * main.backingScaleFactor, height: main.frame.height * main.backingScaleFactor)
-    }
-
-    static func output(_ settings: Settings) -> CGSize {
-        let parts = (settings.values["WINMAC_OUTPUT"] ?? "1920x1080").split(separator: "x").compactMap { Double($0) }
-        return parts.count == 2 ? CGSize(width: parts[0], height: parts[1]) : CGSize(width: 1920, height: 1080)
-    }
-
-    /// Near the engine's own size, which moves it to a 16-pixel grid and past a few sizes that draw wrongly.
-    static func drawn(_ settings: Settings) -> CGSize {
-        let mode = settings.values["WINMAC_UPSCALER_MODE"] ?? "balanced"
-        let scale = mode == "quality" ? 2.0 / 3 : mode.hasSuffix("%") ? (Double(mode.dropLast()) ?? 58) / 100 : 0.58
-        let full = output(settings)
-        return CGSize(width: (full.width * scale / 16).rounded() * 16, height: (full.height * scale / 16).rounded() * 16)
+    private func frame(_ size: CGSize, _ fit: CGFloat, _ color: Color, fill: Double, dashed: Bool = false) -> some View {
+        RoundedRectangle(cornerRadius: 2)
+            .fill(color.opacity(fill))
+            .overlay(
+                RoundedRectangle(cornerRadius: 2)
+                    .strokeBorder(color.opacity(dashed ? 0.65 : 0.9),
+                                  style: dashed ? StrokeStyle(lineWidth: 1, dash: [4, 3]) : StrokeStyle(lineWidth: 1.2))
+            )
+            .frame(width: max(8, size.width * fit), height: max(8, size.height * fit))
     }
 }

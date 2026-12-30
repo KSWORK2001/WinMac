@@ -6,6 +6,8 @@ struct SwitchesPage: View {
     @ObservedObject var s: Session
     /// Opens Settings or Controls at an option that lives there.
     let show: (String) -> Void
+    var onReset: () -> Void = {}
+    var sidebarToggle: AnyView = AnyView(EmptyView())
     @State private var search = ""
     @State private var group = "All"
     @State private var onlyMine = false
@@ -48,13 +50,19 @@ struct SwitchesPage: View {
 
     var body: some View {
         let items = list
-        SidePanel(title: "Explanation", shown: $inspector) { page(items) } side: { detail(chosen(items)) }
-        .searchable(text: $search, prompt: "Name, or what it does")
-        .toolbar {
-            ToolbarItem {
-                Button { inspector.toggle() } label: { Label("Explanation", systemImage: "sidebar.right") }
+        VStack(spacing: 0) {
+            PageHeader("All switches", subtitle: Page.switches.subtitle) {
+                sidebarToggle
+                DarkSearchField(prompt: "Name, or what it does", text: $search)
+                Button("Reset all", action: onReset)
+                    .buttonStyle(HairlineButtonStyle())
+                    .help("Put every launch option back to its default")
+                Button { inspector.toggle() } label: { Image(systemName: "sidebar.right") }
+                    .buttonStyle(IconToolbarButtonStyle(active: inspector))
                     .help(inspector ? "Hide the explanation" : "Show the explanation")
+                    .accessibilityLabel("Explanation")
             }
+            SidePanel(title: "Explanation", shown: $inspector) { page(items) } side: { detail(chosen(items)) }
         }
         .onAppear(perform: follow)
         .onChange(of: search) { follow() }
@@ -84,54 +92,119 @@ struct SwitchesPage: View {
                         Menu("Show") { filters }.fixedSize()
                     }
                     Spacer()
-                    Text(items.count == 1 ? "1 switch" : "\(items.count) switches").foregroundStyle(.secondary).monospacedDigit().fixedSize()
-                }.padding(.horizontal, 20).padding(.vertical, 10)
-                Divider()
+                    Text(items.count == 1 ? "1 switch" : "\(items.count) switches")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.muted)
+                        .monospacedDigit()
+                        .fixedSize()
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 10)
+                .background(Palette.void)
+                HairlineDivider()
+
                 if items.isEmpty && !addable {
-                    ContentUnavailableView {
-                        Label(onlyMine && search.isEmpty ? "Nothing changed yet" : "No switch found", systemImage: "switch.2")
-                    } description: {
+                    VStack(spacing: 10) {
+                        Image(systemName: "switch.2")
+                            .font(.system(size: 26, weight: .light))
+                            .foregroundStyle(Palette.muted)
+                        Text(onlyMine && search.isEmpty ? "Nothing changed yet" : "No switch found")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Palette.bone)
                         Text(onlyMine && search.isEmpty ? "Every switch is at its default." : "Try another word, or type a full WINMAC_ name to add a switch of your own.")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Palette.ash)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: 380)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Palette.void)
                 } else {
-                    List(selection: $selection) {
-                        if addable {
-                            Button("Add \(custom)") { s.settings.extra[custom] = ""; selection = custom; group = "All"; search = "" }
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            if addable {
+                                HStack {
+                                    Text("Add custom switch \(custom)")
+                                        .font(.system(size: 13, design: .monospaced))
+                                        .foregroundStyle(Palette.sodium)
+                                    Spacer()
+                                    Button("Add \(custom)") {
+                                        s.settings.extra[custom] = ""
+                                        selection = custom
+                                        group = "All"
+                                        search = ""
+                                    }.buttonStyle(HairlineButtonStyle(emphasized: true))
+                                }
+                                .padding(.horizontal, 24)
+                                .padding(.vertical, 12)
+                                HairlineDivider()
+                            }
+                            ForEach(items) { info in
+                                SwitchRow(
+                                    s: s,
+                                    info: info,
+                                    f10: f10[info.key],
+                                    wide: wide,
+                                    selected: selection == info.key
+                                ) {
+                                    selection = info.key
+                                }
+                                HairlineDivider(subtle: true).padding(.leading, 24)
+                            }
                         }
-                        ForEach(items) { info in
-                            SwitchRow(s: s, info: info, f10: f10[info.key], wide: wide).tag(info.key)
-                        }
-                    }.listStyle(.inset(alternatesRowBackgrounds: true))
+                        .padding(.bottom, 20)
+                    }
+                    .background(Palette.void)
                 }
             }
         }
     }
 
     @ViewBuilder private var filters: some View {
-        Toggle("Only what I changed", isOn: $onlyMine).fixedSize()
-        Toggle("Script names too", isOn: $scripts).fixedSize().help("Paths and names that the launch scripts set by themselves")
+        Toggle("Only what I changed", isOn: $onlyMine)
+            .font(.system(size: 12.5))
+            .foregroundStyle(Palette.ash)
+            .fixedSize()
+        Toggle("Script names too", isOn: $scripts)
+            .font(.system(size: 12.5))
+            .foregroundStyle(Palette.ash)
+            .fixedSize()
+            .help("Paths and names that the launch scripts set by themselves")
     }
 
     private func detail(_ info: SwitchInfo?) -> some View {
         ScrollView {
             if let info {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(info.name).font(.title3.bold()).textSelection(.enabled)
-                    Text(info.summary).wraps()
+                    Text(info.name)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Palette.bone)
+                        .textSelection(.enabled)
+                    Text(info.summary)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Palette.bone.opacity(0.9))
+                        .lineSpacing(3)
+                        .wraps()
                     if let win = s.f10Wins().first(where: { $0.id == info.key }) {
-                        Text("You chose \(win.chosen) in the game with F10. It is used instead of \(win.asked).").foregroundStyle(warning).wraps()
-                        Button("Clear the F10 choice") { s.clearF10([win]) }.disabled(s.running)
+                        Text("You chose \(win.chosen) in the game with F10. It is used instead of \(win.asked).")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Palette.ember)
+                            .wraps()
+                        Button("Clear the F10 choice") { s.clearF10([win]) }
+                            .buttonStyle(HairlineButtonStyle())
+                            .disabled(s.running)
                     }
                     if Self.managed.contains(info.key) {
                         if let reason = s.settings.inactiveReason(info.key), !PadOptions.keys.contains(info.key) {
-                            Text(reason).foregroundStyle(warning).wraps()
+                            Text(reason).font(.system(size: 12.5)).foregroundStyle(Palette.ember).wraps()
                         }
                         Button("Open in " + (SettingsTab.holding(info.key) == nil ? "Controls" : "Settings")) { show(info.key) }
+                            .buttonStyle(HairlineButtonStyle(emphasized: true))
                     } else {
                         // A field of its own for each switch: a shared one would carry typed text over to the next.
                         VStack(alignment: .leading, spacing: 8) { value(info) }.id(info.key)
                     }
-                    Divider()
+                    HairlineDivider()
                     if info.choices == nil { Fact("Values", info.values) }
                     SwitchFacts(info: info)
                 }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
@@ -142,11 +215,20 @@ struct SwitchesPage: View {
     @ViewBuilder private func value(_ info: SwitchInfo) -> some View {
         let key = info.key
         if let decider = s.settings.decider(key) {
-            Text("\(decider.name) decides this one, so a value set here is left out.").foregroundStyle(warning).wraps()
-            Button("Open \(decider.name)") { show(decider.id) }
-            if s.settings.extra[key] != nil { Button("Remove my value") { s.settings.extra[key] = nil } }
+            Text("\(decider.name) decides this one, so a value set here is left out.")
+                .font(.system(size: 12.5))
+                .foregroundStyle(Palette.ember)
+                .wraps()
+            HStack(spacing: 8) {
+                Button("Open \(decider.name)") { show(decider.id) }.buttonStyle(HairlineButtonStyle())
+                if s.settings.extra[key] != nil {
+                    Button("Remove my value") { s.settings.extra[key] = nil }.buttonStyle(HairlineButtonStyle())
+                }
+            }
         } else {
-            if let reason = s.settings.blocked(info.key) { Text(reason).foregroundStyle(warning).wraps() }
+            if let reason = s.settings.blocked(info.key) {
+                Text(reason).font(.system(size: 12.5)).foregroundStyle(Palette.ember).wraps()
+            }
             // One of the launcher's own options has a menu for every value it may have, a typed colour aside.
             if Settings.optionKeys.contains(info.key) {
                 SwitchControl(s: s, info: info)
@@ -161,14 +243,19 @@ struct SwitchesPage: View {
         return VStack(alignment: .leading, spacing: 8) {
             Toggle("Use my own value", isOn: Binding(
                 get: { s.settings.extra[key] != nil }, set: { s.settings.extra[key] = $0 ? s.settings.extra[key] ?? "" : nil }))
+                .font(.system(size: 12.5))
+                .foregroundStyle(Palette.bone)
             if let current = s.settings.extra[key] {
                 // A field that is just going away may still send its text: that must not bring the value back.
                 TextField("Value", text: Binding(
                     get: { s.settings.extra[key] ?? "" }, set: { if s.settings.extra[key] != nil { s.settings.extra[key] = $0 } }))
-                    .textFieldStyle(.roundedBorder).accessibilityLabel("Value of \(info.name)")
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel("Value of \(info.name)")
                 if current.isEmpty {
                     Text("An empty value is sent as it is. Some switches use that to turn something off.")
-                        .font(.callout).foregroundStyle(.secondary).wraps()
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.ash)
+                        .wraps()
                 }
             }
         }
@@ -196,23 +283,62 @@ private struct SwitchRow: View {
     let info: SwitchInfo
     let f10: F10Win?
     let wide: Bool
+    let selected: Bool
+    let onSelect: () -> Void
+    @State private var hovered = false
+
+    private var modified: Bool { s.settings.chosen(info.key) != nil }
 
     var body: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(info.name).fontWeight(.medium)
-                Text(info.key).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                if let reason = s.settings.blocked(info.key) { Text(reason).font(.caption).foregroundStyle(warning).wraps() }
-                if let f10 { Text("F10 in the game says \(f10.chosen), and that is used").font(.caption).foregroundStyle(warning).wraps() }
+            EmissionRailTick(active: selected)
+            Button(action: onSelect) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 7) {
+                            Text(info.name)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(Palette.bone)
+                            if modified {
+                                Circle().fill(Palette.sodium).frame(width: 5, height: 5)
+                            }
+                        }
+                        Text(info.key)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(Palette.muted)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        if let reason = s.settings.blocked(info.key) {
+                            Text(reason).font(.system(size: 11.5)).foregroundStyle(Palette.ember).wraps()
+                        }
+                        if let f10 {
+                            Text("F10 in the game says \(f10.chosen), and that is used")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(Palette.ember)
+                                .wraps()
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    if wide {
+                        if info.status == .experiment { Tag("Experiment", color: Palette.ember) }
+                        Text(chips)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Palette.ash)
+                            .frame(width: 128, alignment: .leading)
+                            .help("The chips it was tested on")
+                    }
+                }
+                .contentShape(Rectangle())
             }
-            Spacer(minLength: 8)
-            if wide {
-                if info.status == .experiment { Tag("Experiment", color: warning) }
-                Text(chips).font(.callout).foregroundStyle(.secondary).frame(width: 128, alignment: .leading)
-                    .help("The chips it was tested on")
-            }
-            SwitchControl(s: s, info: info).frame(width: 170, alignment: .trailing)
-        }.padding(.vertical, 4)
+            .buttonStyle(.plain)
+
+            SwitchControl(s: s, info: info).frame(width: 176, alignment: .trailing)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 9)
+        .background(selected ? Palette.plateElevated : (hovered ? Palette.plate : .clear))
+        .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovered)
     }
 
     private var chips: String {
@@ -250,16 +376,8 @@ private struct SwitchControl: View {
             // Emptied, the field goes back to the default.
             TextField(info.name, text: Binding(get: { mine ?? "" }, set: { s.settings.choose(info.key, $0.isEmpty ? nil : $0) }),
                       prompt: Text(standard))
-                .textFieldStyle(.roundedBorder).help(info.values)
+                .textFieldStyle(.roundedBorder)
+                .help(info.values)
         }
-    }
-
-    private func link(_ text: String, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Text(text).lineLimit(1)
-                Image(systemName: "chevron.right").font(.caption)
-            }
-        }.buttonStyle(.borderless).help(help)
     }
 }

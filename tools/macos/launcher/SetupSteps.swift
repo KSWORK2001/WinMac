@@ -54,9 +54,13 @@ struct SetupSteps: View {
             if root.path.contains("/AppTranslocation/") || !fm.isReadableFile(atPath: root.appendingPathComponent("setup.sh").path) {
                 SetupGuide(s: s, part: .source) { open(.log) }
             } else {
-                Text(runtimeMissing ? "Native ARM64 Wine is missing" : current == 4 ? "Everything is ready" : engineReady ? "One thing is left" : "Set up your Mac").font(.title2.bold())
+                Text(runtimeMissing ? "Native ARM64 Wine is missing" : current == 4 ? "Everything is ready" : engineReady ? "One thing is left" : "Set up your Mac")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Palette.bone)
                 Text(current == 4 ? "You can change any part below."
-                     : "You can stop at any point. WinMac goes on where you were.").foregroundStyle(.secondary)
+                     : "You can stop at any point. WinMac goes on where you were.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.ash)
                 step(0, "Check this Mac", done: engineReady || macReady, note: macNote) { macStep }
                 step(1, "Get Apple’s Game Porting Toolkit", done: hasToolkit, note: engineReady ? "Its files are in the engine" : toolkit?.lastPathComponent ?? "You download it from Apple") { toolkitStep }
                 step(2, "Install the engine", done: engineReady, note: engineNote) { engineStep }
@@ -64,13 +68,13 @@ struct SetupSteps: View {
                 if runtimeMissing {
                     Panel(spacing: 10) {
                         line("Your settings use Native ARM64 Wine, and it is not installed in this folder", false)
-                        Text("Install it under Optional parts below, or play with Rosetta 2, which is ready.").foregroundStyle(.secondary).wraps()
+                        Text("Install it under Optional parts below, or play with Rosetta 2, which is ready.").font(.system(size: 12.5)).foregroundStyle(Palette.ash).wraps()
                         Button("Play with Rosetta 2") { s.settings.values[wineRuntime.id] = nil }.buttonStyle(Primary())
                     }
                 } else if current == 4 {
-                    HStack {
+                    HStack(spacing: 10) {
                         Button("Go to Play") { open(.play) }.buttonStyle(Primary())
-                        Button("Install the engine again…") { replace = true }.disabled(s.running)
+                        Button("Install the engine again…") { replace = true }.buttonStyle(HairlineButtonStyle()).disabled(s.running)
                     }.padding(.top, 4)
                 }
                 if fromSource && !engineReady { SetupGuide(s: s, part: .source) { open(.log) } }
@@ -97,26 +101,52 @@ struct SetupSteps: View {
 
     private func step<Content: View>(_ n: Int, _ title: String, done: Bool, note: String, @ViewBuilder content: () -> Content) -> some View {
         let on = n == current
-        return HStack(alignment: .top, spacing: 14) {
-            ZStack {
-                Circle().fill(done || on ? AnyShapeStyle(mint) : AnyShapeStyle(Color.primary.opacity(0.12))).frame(width: 28, height: 28)
-                if done { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(onMint) }
-                else { Text("\(n + 1)").font(.callout.bold()).foregroundStyle(on ? AnyShapeStyle(onMint) : AnyShapeStyle(.primary)) }
-            }.accessibilityLabel(done ? "Done" : "Step \(n + 1)")
-            VStack(alignment: .leading, spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline)
-                    if !on { Text(note).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
+        return VStack(spacing: 0) {
+            if on { SpectralTopRule(state: .live) }
+            HStack(alignment: .top, spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(done ? Palette.teal.opacity(0.14) : on ? Palette.sodium.opacity(0.16) : Palette.well)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 5)
+                                .strokeBorder(done ? Palette.teal.opacity(0.5) : on ? Palette.sodium : Palette.hairline, lineWidth: 1)
+                        )
+                        .frame(width: 26, height: 26)
+                    if done {
+                        Image(systemName: "checkmark").font(.system(size: 11.5, weight: .bold)).foregroundStyle(Palette.teal)
+                    } else {
+                        Text("\(n + 1)")
+                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(on ? Palette.sodium : Palette.muted)
+                    }
+                }.accessibilityLabel(done ? "Done" : "Step \(n + 1)")
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.bone)
+                        if !on {
+                            Text(note)
+                                .font(.system(size: 12))
+                                .foregroundStyle(Palette.ash)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                    }
+                    if on { content() }
                 }
-                if on { content() }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).card(selected: on)
+            .padding(16)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(on ? Palette.plateElevated : Palette.plate, in: RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(on ? Palette.sodium.opacity(0.65) : Palette.hairline, lineWidth: 1))
     }
 
     private func line(_ text: String, _ good: Bool) -> some View {
-        Label { Text(text).wraps() } icon: {
-            Image(systemName: good ? "checkmark.circle.fill" : "exclamationmark.triangle.fill").foregroundStyle(good ? mint : warning)
+        HStack(alignment: .center, spacing: 10) {
+            SpectralDash(state: good ? .ready : .caution)
+            Text(text).font(.system(size: 12.5)).foregroundStyle(good ? Palette.bone.opacity(0.92) : Palette.ember).wraps()
         }
     }
 
@@ -127,13 +157,15 @@ struct SetupSteps: View {
     @ViewBuilder private var macStep: some View {
         if let mac {
             line("\(MacHardware.chipName) with \(MacHardware.ramGB) GB of memory", MacHardware.ramGB >= 16)
-            if MacHardware.ramGB < 16 { Text("WinMac is made for Macs with 16 GB or more, so the game may not run well here.").font(.callout).foregroundStyle(.secondary) }
+            if MacHardware.ramGB < 16 { Text("WinMac is made for Macs with 16 GB or more, so the game may not run well here.").font(.system(size: 12)).foregroundStyle(Palette.ash) }
             line(Settings.frameGeneration ? "macOS \(MacHardware.macOS)" : "macOS \(MacHardware.macOS). Frame generation needs macOS 26", true)
             if let free = mac.freeGB { line("\(free) GB of free space. The engine needs 4 GB, and shaders need more as you play", free >= 4) }
             line(mac.rosetta ? "Rosetta 2 is installed" : "Rosetta 2 is missing. It is a free part of macOS that runs Intel programs", mac.rosetta)
             if !mac.rosetta {
                 Text("Paste this in Terminal. macOS shows its licence and asks for your password. WinMac goes on when it is there.")
-                    .font(.callout).foregroundStyle(.secondary).wraps()
+                    .font(.system(size: 12))
+                    .foregroundStyle(Palette.ash)
+                    .wraps()
                 CopyLine("softwareupdate --install-rosetta")
             }
         } else {
@@ -142,14 +174,20 @@ struct SetupSteps: View {
     }
 
     @ViewBuilder private var toolkitStep: some View {
-        Text("Only Apple may hand it out, so this is the one part you download yourself. A free Apple Account is enough.").wraps()
+        Text("Only Apple may hand it out, so this is the one part you download yourself. A free Apple Account is enough.")
+            .font(.system(size: 12.5))
+            .foregroundStyle(Palette.bone.opacity(0.9))
+            .wraps()
         Text("1. Sign in on Apple’s page and download the newest **Game Porting Toolkit**.\n2. Leave the .dmg closed, in your Downloads folder.\n3. WinMac finds it there and goes on by itself.")
-            .lineSpacing(4).wraps()
+            .font(.system(size: 12.5))
+            .foregroundStyle(Palette.ash)
+            .lineSpacing(4)
+            .wraps()
         HStack(spacing: 12) {
             Link(destination: URL(string: "https://developer.apple.com/games/game-porting-toolkit/")!) { Text("Open Apple’s page") }.buttonStyle(Primary())
-            Button("Choose the .dmg…") { s.choose("dmg") }
+            Button("Choose the .dmg…") { s.choose("dmg") }.buttonStyle(HairlineButtonStyle())
             ProgressView().controlSize(.small)
-            Text("Looking in Downloads").foregroundStyle(.secondary)
+            Text("Looking in Downloads").font(.system(size: 12)).foregroundStyle(Palette.muted)
         }
     }
 
@@ -161,33 +199,42 @@ struct SetupSteps: View {
     @ViewBuilder private var engineStep: some View {
         if s.installingEngine {
             let progress = EngineProgress(log: s.output)
-            Text(progress.text + (progress.percent.map { ", \($0)%" } ?? "")).fontWeight(.medium)
-            ProgressView(value: progress.fraction).frame(maxWidth: 460).accessibilityLabel("Engine install")
+            Text(progress.text + (progress.percent.map { ", \($0)%" } ?? "")).font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.bone)
+            ProgressView(value: progress.fraction).tint(Palette.sodium).frame(maxWidth: 460).accessibilityLabel("Engine install")
             HStack {
-                Text("Step \(max(1, progress.step)) of \(progress.of). Keep WinMac open.").font(.callout).foregroundStyle(.secondary)
-                Button("View the log") { open(.log) }.buttonStyle(.link)
+                Text("Step \(max(1, progress.step)) of \(progress.of). Keep WinMac open.").font(.system(size: 12)).foregroundStyle(Palette.ash)
+                Button("View the log") { open(.log) }.buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.sodium)
             }
         } else if s.settingUp {
-            Text("The engine is being built on this Mac. The first time takes about an hour. Keep WinMac open.").wraps()
-            Button("View the log") { open(.log) }
+            Text("The engine is being built on this Mac. The first time takes about an hour. Keep WinMac open.").font(.system(size: 12.5)).foregroundStyle(Palette.ash).wraps()
+            Button("View the log") { open(.log) }.buttonStyle(HairlineButtonStyle())
         } else {
             Text(s.engineOutdated ? "This version of WinMac needs its own engine. Your settings and saves stay."
-                 : "The engine comes ready-built: Wine, WinMac and the Metal parts. No Homebrew or Xcode tools are needed.").wraps()
+                 : "The engine comes ready-built: Wine, WinMac and the Metal parts. No Homebrew or Xcode tools are needed.")
+                .font(.system(size: 12.5))
+                .foregroundStyle(Palette.bone.opacity(0.9))
+                .wraps()
             if let failure = s.engineFailure { line(failure, false) }
             HStack(spacing: 14) {
                 Button(s.engineFailure == nil ? "Install the engine" : "Try again") { s.installEngine(dmg: toolkit, replace: s.engine != nil) }
                     .buttonStyle(Primary()).disabled(s.running)
                 if s.engine == nil {
-                    Button(fromSource ? "Hide building from source" : "Build it from source instead") { fromSource.toggle() }.buttonStyle(.link)
+                    Button(fromSource ? "Hide building from source" : "Build it from source instead") { fromSource.toggle() }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Palette.sodium)
                 }
             }
         }
     }
 
     @ViewBuilder private var gameStep: some View {
-        Text("Pick the folder that holds your own copy. WinMac finds the right program in it and checks that it can run. It never uploads, moves or changes your files.").wraps()
+        Text("Pick the folder that holds your own copy. WinMac finds the right program in it and checks that it can run. It never uploads, moves or changes your files.")
+            .font(.system(size: 12.5))
+            .foregroundStyle(Palette.ash)
+            .wraps()
         VStack(spacing: 10) {
-            Text("Drop the game folder here").foregroundStyle(.secondary)
+            Text("Drop the game folder here").font(.system(size: 12.5)).foregroundStyle(Palette.ash)
             Button("Choose the folder…") {
                 let panel = NSOpenPanel()
                 panel.canChooseDirectories = true
@@ -197,8 +244,13 @@ struct SetupSteps: View {
                 if panel.runModal() == .OK, let url = panel.url { take(url) }
             }.buttonStyle(Primary())
         }
-        .padding(22).frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 12).strokeBorder(dropping ? AnyShapeStyle(mint) : AnyShapeStyle(.secondary), style: StrokeStyle(lineWidth: 1.2, dash: [6, 5])))
+        .padding(22)
+        .frame(maxWidth: .infinity)
+        .background(Palette.well, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(dropping ? Palette.sodium : Palette.hairlineStrong, style: StrokeStyle(lineWidth: 1.2, dash: [6, 5]))
+        )
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }
             take(url)
@@ -224,15 +276,20 @@ struct CopyLine: View {
     @State private var copied = false
     init(_ text: String) { self.text = text }
     var body: some View {
-        HStack {
-            Text(text).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-                .padding(.horizontal, 10).padding(.vertical, 6).background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 7))
+        HStack(spacing: 8) {
+            Text(text)
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(Palette.sodium)
+                .textSelection(.enabled)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .darkWell()
             Button(copied ? "Copied" : "Copy") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(text, forType: .string)
                 copied = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
-            }
+            }.buttonStyle(HairlineButtonStyle(emphasized: copied))
         }
     }
 }
